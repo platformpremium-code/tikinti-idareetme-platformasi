@@ -767,7 +767,7 @@ const NOPE = 'Bu əməliyyat üçün icazəniz yoxdur.';
 
 /* ---------- Server (Firebase). Açar gizli deyil: məlumatı server qaydaları (firestore.rules) qoruyur ---------- */
 const CLOUD = !window.claude && !window.__LOCAL__;
-const ADMIN_UID = '0CZp74bJp0bVx70QPZNxLG9Uxzc2', MAILD = 'tikinti-platformasi.firebaseapp.com';
+const ADMIN_UID = 'S3ZTdcEmMgWH0LjZs4EftNaRJUH3', MAILD = 'tikinti-platformasi.firebaseapp.com';
 const FBC = { apiKey: 'AIzaSyBfIrOXPOlzFAXSodlBUKddF93VljEp0mg', authDomain: 'tikinti-platformasi.firebaseapp.com', projectId: 'tikinti-platformasi', storageBucket: 'tikinti-platformasi.firebasestorage.app', messagingSenderId: '895917478385', appId: '1:895917478385:web:f4c0a1491a8357e776b450' };
 let FS = null, AU = null;
 if (CLOUD && window.firebase) { firebase.initializeApp(FBC); FS = firebase.firestore(); FS.settings({ ignoreUndefinedProperties: true, merge: true }); AU = firebase.auth(); }
@@ -1093,7 +1093,7 @@ function Login({ setLang, enter, msg }) {
     setBusy(true);
     if (CLOUD) {
       try {
-        let mail = 'admin@' + MAILD;
+        let mail = 'admin2@' + MAILD;
         if (login !== 'admin') { const l = okLogin(login) ? await FS.collection('logins').doc(login).get() : { exists: false }; if (!l.exists) return setErr('İstifadəçi adı və ya parol yanlışdır.'); mail = l.data().mail; }
         await AU.signInWithEmailAndPassword(mail, f.pw.trim());
       } catch (er) { setErr(cloudErr(er)); } finally { setBusy(false); }
