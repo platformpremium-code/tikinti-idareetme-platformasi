@@ -51,6 +51,9 @@ body{margin:0;background:#F1F5F9;color:#0F172A;font-family:Inter,"Segoe UI",syst
 <script src="https://cdn.jsdelivr.net/npm/recharts@2.15.0/umd/Recharts.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/lucide-react@0.460.0/dist/umd/lucide-react.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@12.7.0/firebase-app-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@12.7.0/firebase-auth-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@12.7.0/firebase-firestore-compat.js"></script>
 <script>
 {
 if (!window.React || !window.ReactDOM || !window.htm || !window.LucideReact || !window.Recharts) {
@@ -60,6 +63,19 @@ if (!window.React || !window.ReactDOM || !window.htm || !window.LucideReact || !
 const { useState, useEffect, useRef } = React;
 /* ---------- Dillər: açar Azərbaycan mətnidir, sonra ingilis və rus ---------- */
 const DICT = {
+  "Məlumat ümumi serverdə saxlanır.": ["Data is stored on the shared server.", "Данные хранятся на общем сервере."],
+  "Çox sayda səhv cəhd oldu. Bir neçə dəqiqə sonra yenidən yoxlayın.": ["Too many wrong attempts. Try again in a few minutes.", "Слишком много попыток. Попробуйте через несколько минут."],
+  "İnternet bağlantısı yoxdur.": ["No internet connection.", "Нет подключения к интернету."],
+  "Parol çox sadədir.": ["The password is too simple.", "Слишком простой пароль."],
+  "Server bu əməliyyata icazə vermədi.": ["The server did not allow this action.", "Сервер не разрешил это действие."],
+  "Serverlə əlaqə alınmadı. Yenidən yoxlayın.": ["Could not reach the server. Try again.", "Не удалось связаться с сервером. Попробуйте снова."],
+  "Dəyişiklik saxlanmadı. Səhifəni yeniləyib təkrar edin.": ["The change was not saved. Refresh the page and try again.", "Изменение не сохранено. Обновите страницу и повторите."],
+  "Serveri hazırlayın": ["Prepare the server", "Подготовка сервера"],
+  "Bu brauzerdəki işçilər, tapşırıqlar, anbar və digər məlumat ümumi serverə köçürüləcək. Bu addım bir dəfə edilir. İşçilərə yeni parol verməlisiniz.": ["Staff, tasks, stock and other data in this browser will be moved to the shared server. This is done once. You will need to give staff new passwords.", "Сотрудники, задачи, склад и другие данные этого браузера будут перенесены на общий сервер. Это делается один раз. Сотрудникам нужно выдать новые пароли."],
+  "Serverə köçür": ["Move to server", "Перенести на сервер"],
+  "Köçürülür…": ["Moving…", "Перенос…"],
+  "İstifadəçi adını dəyişəndə yeni parol da verin.": ["When you change the username, set a new password too.", "При смене имени пользователя задайте и новый пароль."],
+  "Kanala və ya işçiyə yazın.": ["Write to a channel or a colleague.", "Напишите в канал или коллеге."],
   "Bu brauzerdə belə hesab yoxdur. İşçi hesabı hələlik yalnız yaradıldığı brauzerdə işləyir.": ["No such account in this browser. For now, a staff account works only in the browser where it was created.", "В этом браузере нет такого аккаунта. Пока аккаунт сотрудника работает только в том браузере, где он создан."],
   "Yeni hesab yarat": ["Create new account", "Создать новый аккаунт"],
   "Hesabları yalnız administrator yarada, dəyişə və bloklaya bilər.": ["Only the administrator can create, change and block accounts.", "Только администратор может создавать, изменять и блокировать аккаунты."],
@@ -449,6 +465,7 @@ const DICT = {
 };
 /* İçində dəyişən olan cümlələr */
 const PATS = [
+  [/^(.+) \((.+)\) kimi yazırsınız\.$/, "Writing as $1 ($2).", "Вы пишете как $1 ($2)."],
   [/^Növbəti addım: (.+)\. Lazım olan icazə: (.+)\.$/, "Next step: $1. Permission needed: $2.", "Следующий шаг: $1. Нужное право: $2."],
   [/^(\d+) \/ (\d+) icazə$/, "$1 of $2 permissions", "Прав: $1 из $2"],
   [/^(\S+) xərci$/, "$1 cost", "Расходы: $1"],
@@ -613,7 +630,7 @@ async function hashPw(pw, salt) {
 }
 async function setPw(u, pw) { u.salt = hex(crypto.getRandomValues(new Uint8Array(16))); u.hash = await hashPw(pw, u.salt); }
 const genPw = () => { const c = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let o = ''; while (o.length < 12) { const v = crypto.getRandomValues(new Uint8Array(1))[0]; if (v < 220) o += c[v % 55]; } return o; };
-const okLogin = v => /^[a-z0-9._-]{3,}$/.test(v);
+const okLogin = v => /^[a-z0-9]([a-z0-9._-]*[a-z0-9])$/.test(v) && v.length > 2 && !v.includes('..');
 const who = id => PEOPLE.find(p => p.id === id) || { id, name: 'İstifadəçi', job: '', col: '#475569' };
 const T_ST = ['Planlaşdırılır', 'Davam edir', 'Tamamlanıb', 'Gecikir'];
 const T_CAT = ['Beton işləri', 'Armatur', 'Hörgü', 'Elektrik', 'Santexnika', 'Fasad', 'Boya və bəzək', 'Təhlükəsizlik', 'Sənədləşmə'];
@@ -732,7 +749,7 @@ function save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (
 function report(db, k, obj) {
   const base = db.rep[k + ':' + obj], x = base ? [...base.x] : [0, 0, 0, 0, 0];
   const inM = ts => ts && iso(new Date(ts)).startsWith(k);
-  db.moves.filter(m => !m.seed && m.type === 'Məxaric' && m.obj === obj && inM(m.ts)).forEach(m => { x[0] += m.sum; });
+  db.moves.filter(m => !m.seed && m.type === 'Məxaric' && m.obj === obj && inM(m.ts)).forEach(m => { x[0] += m.sum ?? m.qty * (db.mats.find(q => q.code === m.code) || { price: 0 }).price; });
   const made = (base ? base.made : 0) + db.reqs.filter(r => !r.seed && r.obj === obj && inM(r.ts)).length;
   const done = (base ? base.done : 0) + db.reqs.filter(r => r.obj === obj && r.st === 'Bağlanıb' && inM(r.closed)).length;
   const past = Object.keys(db.rep).filter(q => q.endsWith(':' + obj) && q.slice(0, 7) <= k).sort().pop();
@@ -747,6 +764,116 @@ const objIds = (o, x) => o === 'all' ? x.allowed : [o];
 /* ---------- İcazələr ---------- */
 const reqPerm = (r, to) => to === 'İcrada' || to === 'Bağlanıb' ? 'req.do' : r.type === 'Maliyyə təsdiqi' ? 'req.fin' : 'req.ok';
 const NOPE = 'Bu əməliyyat üçün icazəniz yoxdur.';
+
+/* ---------- Server (Firebase). Açar gizli deyil: məlumatı server qaydaları (firestore.rules) qoruyur ---------- */
+const CLOUD = !window.claude && !window.__LOCAL__;
+const ADMIN_UID = '0CZp74bJp0bVx70QPZNxLG9Uxzc2', MAILD = 'tikinti-platformasi.firebaseapp.com';
+const FBC = { apiKey: 'AIzaSyBfIrOXPOlzFAXSodlBUKddF93VljEp0mg', authDomain: 'tikinti-platformasi.firebaseapp.com', projectId: 'tikinti-platformasi', storageBucket: 'tikinti-platformasi.firebasestorage.app', messagingSenderId: '895917478385', appId: '1:895917478385:web:f4c0a1491a8357e776b450' };
+let FS = null, AU = null;
+if (CLOUD && window.firebase) { firebase.initializeApp(FBC); FS = firebase.firestore(); FS.settings({ ignoreUndefinedProperties: true, merge: true }); AU = firebase.auth(); }
+const LKIND = { task: 'log_task', req: 'log_req' }, lcol = k => LKIND[k] || 'log_stock';
+const pref = p => FS.collection('projects').doc(p || 'depo');
+const chRef = ch => ch.startsWith('dm:') ? FS.collection('dms').doc(ch.slice(3).replace('|', '_')).collection('msgs') : FS.collection('channels').doc(ch).collection('msgs');
+/* CL: qoşulma vəziyyəti. part: hər dinləyicinin son nəticəsi; db: tətbiqin istifadə etdiyi yığılmış məlumat */
+const CL = { me: null, prof: null, part: {}, subs: [], db: null, onDb: null, onPeople: null, onErr: null, timer: 0 };
+function cloudBuild() {
+  const g = pre => Object.keys(CL.part).filter(k => k.startsWith(pre)).flatMap(k => CL.part[k]), one = k => (CL.part[k] || [])[0] || {};
+  const price = Object.fromEntries(g('prices').map(p => [p.id, p.price])), st = one('state'), rep = {};
+  g('rep:').forEach(r => { rep[r.month + ':' + r.obj] = r; });
+  ALLP.forEach(p => { const prog = one('proj:' + p).prog || {}; Object.keys(prog).forEach(m => { const k = m + ':' + p; rep[k] = { budget: 0, x: [0, 0, 0, 0, 0], made: 0, done: 0, note: '', ...(rep[k] || {}), prog: prog[m] }; }); });
+  const msgs = {}; Object.keys(CL.part).filter(k => k.startsWith('msg:')).forEach(k => { msgs[k.slice(4)] = CL.part[k]; });
+  CL.db = {
+    v: 1, tasks: g('tasks:'), reqs: g('reqs:'), moves: g('moves:'), log: g('log:').sort((a, b) => b.ts - a.ts).slice(0, 80), msgs, rep,
+    mats: g('mats').map(m => ({ ...m, price: price[m.code] || 0 })).sort((a, b) => a.code.localeCompare(b.code)),
+    read: st.read || {}, seen: st.seen || [], readBase: st.readBase || Date.now(), cnt: one('cnt'),
+  };
+  CL.onDb && CL.onDb(CL.db);
+}
+function cloudListen(key, q) {
+  return new Promise(res => {
+    CL.subs.push(q.onSnapshot(s => {
+      CL.part[key] = s.docs ? s.docs.map(d => ({ ...d.data(), _id: d.id, ...(key === 'prices' ? { id: d.id } : {}) })) : s.exists ? [s.data()] : [];
+      res(); clearTimeout(CL.timer); CL.timer = setTimeout(cloudBuild, 15);
+    }, e => { console.warn('Dinləyici', key, e.code); CL.part[key] = []; res(); }));
+  });
+}
+function cloudStop() { CL.subs.forEach(f => f()); clearTimeout(CL.timer); Object.assign(CL, { me: null, prof: null, part: {}, subs: [], db: null }); }
+async function cloudStart(id, prof) {
+  cloudStop(); CL.me = id; CL.prof = prof;
+  const adm = prof.admin, can = p => adm || prof.perms.includes(p), ps = adm ? ALLP : prof.projects, own = !adm && prof.own, w = [], L = (k, q) => w.push(cloudListen(k, q));
+  const sr = FS.collection('state').doc(id), s0 = await sr.get(); if (!s0.exists) await sr.set({ read: {}, seen: [], readBase: Date.now() });
+  L('state', sr); L('cnt', FS.collection('meta').doc('counters'));
+  /* insanlar siyahısı; yeni işçi üçün şəxsi yazışma dinləyicisi də açılır */
+  const seen = new Set(), dms = () => can('chat.dm') && PEOPLE.filter(p => p.active && p.id !== id && !seen.has(p.id)).forEach(p => { seen.add(p.id); const k = dmId(id, p.id); L('msg:' + k, chRef(k).orderBy('ts').limitToLast(50)); });
+  await new Promise(res => CL.subs.push(FS.collection(adm ? 'users' : 'people').onSnapshot(s => {
+    const list = s.docs.map(d => ({ ...d.data(), id: d.id })).map(u => ({ on: true, perms: [], ...u, hash: u.authUid || '' })).sort((a, b) => a.name.localeCompare(b.name));
+    if (adm) { const a = list.find(u => u.id === 'admin'); PEOPLE = [adminUser(a && a.name), ...list.filter(u => u.id !== 'admin')]; }
+    else PEOPLE = list.map(u => u.id === id ? { ...u, ...CL.prof, id } : u);
+    AUTH = { users: PEOPLE, session: id }; dms(); res(); CL.onPeople && CL.onPeople();
+  }, () => res())));
+  const mine = q => own ? q.where('by', '==', id) : q, stock = can('stock.view');
+  ps.forEach(p => {
+    const r = pref(p); L('proj:' + p, r);
+    if (can('task.view')) L('tasks:' + p, mine(r.collection('tasks')));
+    if (can('req.view')) L('reqs:' + p, mine(r.collection('reqs')));
+    if (stock || can('rep.view')) L('moves:' + p, r.collection('moves').orderBy('ts', 'desc').limit(500));
+    [['task.view', 'log_task'], ['req.view', 'log_req'], ['stock.view', 'log_stock']].forEach(([a, c]) => can(a) && L('log:' + p + c, own ? mine(r.collection(c)) : r.collection(c).orderBy('ts', 'desc').limit(20)));
+    if (can('money') || can('rep.view')) L('rep:' + p, FS.collection('rep').where('obj', '==', p));
+  });
+  if (stock) { L('moves:depo', pref('').collection('moves').orderBy('ts', 'desc').limit(500)); L('log:depo', own ? mine(pref('').collection('log_stock')) : pref('').collection('log_stock').orderBy('ts', 'desc').limit(20)); }
+  if (stock || can('req.view')) L('mats', FS.collection('mats'));
+  if (can('money') || can('rep.view')) L('prices', FS.collection('prices'));
+  if (can('chat.view')) CH.filter(c => !c.p || ps.includes(c.p)).forEach(c => L('msg:' + c.id, chRef(c.id).orderBy('ts').limitToLast(100)));
+  await Promise.all(w); cloudBuild();
+}
+/* Dəyişikliyin fərqini serverə yazır: a əvvəlki, b yeni məlumat */
+function cloudPush(a, b) {
+  const F = firebase.firestore.FieldValue, bt = FS.batch(), eq = (p, q) => JSON.stringify(p) === JSON.stringify(q), clean = o => { const { _id, ...r } = o; return r; };
+  let n = 0; const W = (m, ...z) => { bt[m](...z); n++; };
+  const part = (o, q) => { const r = {}; Object.keys(q).forEach(k => { if (k !== '_id' && !eq(o[k], q[k])) r[k] = q[k]; }); return r; };
+  for (const c of ['tasks', 'reqs']) {
+    const old = new Map(a[c].map(t => [t.id, t])), ref = t => pref(t.obj).collection(c).doc(t.id);
+    b[c].forEach(t => { const o = old.get(t.id); old.delete(t.id); if (!o) W('set', ref(t), clean(t)); else if (o.obj !== t.obj) { W('delete', ref(o)); W('set', ref(t), clean(t)); } else if (!eq(o, t)) W('update', ref(t), part(o, t)); });
+    old.forEach(t => W('delete', ref(t)));
+  }
+  const om = new Map(a.mats.map(m => [m.code, m]));
+  b.mats.forEach(m => { const o = om.get(m.code), r = FS.collection('mats').doc(m.code), { price, ...rest } = clean(m); if (!o) { W('set', r, rest); W('set', FS.collection('prices').doc(m.code), { price }); } else if (!eq(o, m)) W('update', r, { qty: F.increment(+(m.qty - o.qty).toFixed(3)), objs: F.arrayUnion(...m.objs) }); });
+  b.moves.filter(m => !m._id).forEach(m => { const { sum, ...r } = m; W('set', pref(m.obj).collection('moves').doc(m.id), r); });
+  b.log.filter(l => !l._id).forEach(l => W('set', pref(l.obj).collection(lcol(l.k)).doc(), l));
+  Object.keys(b.msgs).forEach(ch => b.msgs[ch].filter(m => !m._id).forEach(m => W('set', chRef(ch).doc(m.id), m)));
+  ['req', 'task', 'mat'].forEach(k => { if (b.cnt[k] !== a.cnt[k]) W('update', FS.collection('meta').doc('counters'), { [k]: b.cnt[k] }); });
+  if (!eq(a.read, b.read) || !eq(a.seen, b.seen)) W('set', FS.collection('state').doc(CL.me), { read: b.read, seen: b.seen }, { merge: true });
+  if (n) bt.commit().catch(e => { console.warn('Yazma', e.code, e.message); cloudBuild(); CL.onErr && CL.onErr(e); });
+}
+/* Administrator: istifadəçini yadda saxla. Yeni parol və ya istifadəçi adı üçün yeni giriş hesabı açılır, köhnəsi dərhal işləmir */
+async function cloudSaveUser(u, pw, old) {
+  const { hash, salt, authUid, ...rest } = u, bt = FS.batch(), D = c => FS.collection(c);
+  if (u.admin) { bt.set(D('users').doc('admin'), { name: u.name, admin: true, active: true, job: 'Administrator', role: 'pm', projects: ALLP, col: u.col }); bt.set(D('people').doc('admin'), { name: u.name, job: 'Administrator', role: 'pm', admin: true, active: true, projects: ALLP, col: u.col }); return bt.commit(); }
+  let au = (old && old.hash) || '';
+  if (pw) {
+    const lr = D('logins').doc(u.login), l = await lr.get(); if (l.exists && l.data().pid !== u.id) throw { code: 'login-taken' };
+    const v = (l.exists ? l.data().v : 0) + 1, sec = firebase.apps.find(q => q.name === 'sec') || firebase.initializeApp(FBC, 'sec');
+    await sec.auth().setPersistence(firebase.auth.Auth.Persistence.NONE);
+    const c = await sec.auth().createUserWithEmailAndPassword(`${u.login}.${v}.${Date.now().toString(36)}@${MAILD}`, pw), mail = c.user.email; await sec.auth().signOut();
+    if (au) bt.delete(D('accounts').doc(au)); if (old && old.login && old.login !== u.login) bt.delete(D('logins').doc(old.login));
+    au = c.user.uid; bt.set(D('accounts').doc(au), { pid: u.id }); bt.set(lr, { v, pid: u.id, mail });
+  }
+  bt.set(D('users').doc(u.id), { ...rest, authUid: au }); bt.set(D('people').doc(u.id), { name: u.name, job: u.job, role: u.role, col: u.col, active: u.active, projects: u.projects });
+  return bt.commit();
+}
+/* İlk quraşdırma: bu brauzerdəki məlumat serverə köçürülür */
+async function cloudSetup() {
+  const d = load(), W = [], D = c => FS.collection(c), num0 = (l, b) => Math.max(b, ...l.map(q => +q.slice(4)));
+  AUTH.users.forEach(u => { const { hash, salt, login, demo, authUid, ...r } = u; if (!u.admin) W.push([D('users').doc(u.id), { ...r, authUid: '' }]); W.push([D('people').doc(u.id), { name: u.name, job: u.job, role: u.role, col: u.col, active: u.active, projects: u.projects, ...(u.admin ? { admin: true } : {}) }]); if (u.admin) W.push([D('users').doc('admin'), { name: u.name, admin: true, active: true, job: 'Administrator', role: 'pm', projects: ALLP, col: u.col }]); });
+  d.tasks.forEach(t => W.push([pref(t.obj).collection('tasks').doc(t.id), t])); d.reqs.forEach(t => W.push([pref(t.obj).collection('reqs').doc(t.id), t]));
+  d.mats.forEach(({ price, ...m }) => { W.push([D('mats').doc(m.code), m]); W.push([D('prices').doc(m.code), { price }]); });
+  d.moves.forEach(({ sum, ...m }) => W.push([pref(m.obj).collection('moves').doc(m.id), m])); d.log.forEach(l => W.push([pref(l.obj).collection(lcol(l.k)).doc(), l]));
+  Object.keys(d.msgs).forEach(ch => d.msgs[ch].forEach(m => W.push([chRef(ch).doc(m.id), m])));
+  ALLP.forEach(p => { const prog = {}; Object.keys(d.rep).filter(k => k.endsWith(':' + p)).forEach(k => { const { prog: g, ...r } = d.rep[k]; prog[k.slice(0, 7)] = g; W.push([D('rep').doc(k.replace(':', '_')), { ...r, month: k.slice(0, 7), obj: p }]); }); W.push([pref(p), { prog }]); });
+  for (let i = 0; i < W.length; i += 300) { const b = FS.batch(); W.slice(i, i + 300).forEach(([r, v]) => b.set(r, v)); await b.commit(); }
+  await D('meta').doc('counters').set({ req: num0(d.reqs.map(r => r.id), 100), task: num0(d.tasks.map(t => t.id), 200), mat: num0(d.mats.map(m => m.code), 0) });
+}
+const cloudErr = e => ({ 'auth/invalid-credential': 'İstifadəçi adı və ya parol yanlışdır.', 'auth/wrong-password': 'İstifadəçi adı və ya parol yanlışdır.', 'auth/user-not-found': 'İstifadəçi adı və ya parol yanlışdır.', 'auth/invalid-login-credentials': 'İstifadəçi adı və ya parol yanlışdır.', 'auth/too-many-requests': 'Çox sayda səhv cəhd oldu. Bir neçə dəqiqə sonra yenidən yoxlayın.', 'auth/network-request-failed': 'İnternet bağlantısı yoxdur.', unavailable: 'İnternet bağlantısı yoxdur.', 'login-taken': 'Bu istifadəçi adı artıq var.', 'auth/weak-password': 'Parol çox sadədir.', 'permission-denied': 'Server bu əməliyyata icazə vermədi.' })[e && e.code] || 'Serverlə əlaqə alınmadı. Yenidən yoxlayın.';
 
 /* ---------- Kiçik komponentlər ---------- */
 const Btn = ({ kind = 'plain', icon, children, dim, hide, cls = '', ...p }) => hide ? null : html`<button type="button" ...${p} className=${'inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-3.5 text-sm font-semibold transition-colors ' + ({ main: 'bg-amber-500 text-slate-950 hover:bg-amber-400', dark: 'bg-slate-800 text-white hover:bg-slate-700', plain: 'border border-slate-300 bg-white text-slate-800 hover:bg-slate-50', red: 'bg-red-700 text-white hover:bg-red-600' })[kind] + (dim ? ' opacity-50 ' : ' ') + cls}>${icon && html`<${Ic} n=${icon} s=${17} />`}${children}</button>`;
@@ -886,11 +1013,11 @@ function Chat({ x }) {
     i.onerror = () => { URL.revokeObjectURL(u); go(); }; i.src = u;
   };
   const Row = ({ id, label, sub, lead }) => { const n = x.unread(id), on = id === ch; return html`<button type="button" onClick=${() => { setMq(''); setUi({ ch: id, chatOpen: true, draft: '' }); }} aria-current=${on} className=${'flex min-h-11 w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm ' + (on ? 'bg-slate-800 text-white' : 'hover:bg-slate-100')}>${lead}<span className="min-w-0 flex-1"><span className=${'block truncate ' + (n ? 'font-bold' : 'font-medium')}>${label}</span>${sub && html`<span className=${'block truncate text-[13px] ' + (on ? 'text-slate-300' : 'text-slate-600')}>${sub}</span>`}</span>${n > 0 && html`<span className="rounded-full bg-amber-500 px-2 text-[13px] font-bold text-slate-950">${n}</span>`}</button>`; };
-  return html`<div><${Head} t="Canlı çat" sub=${`${who(me).name} (${who(me).job}) kimi yazırsınız. Demo: komandanın cavabları avtomatikdir.`} />
+  return html`<div><${Head} t="Canlı çat" sub=${`${who(me).name} (${who(me).job}) kimi yazırsınız.` + (CLOUD ? '' : ' Demo: komandanın cavabları avtomatikdir.')} />
     <div className="card grid h-[calc(100dvh-190px)] min-h-[460px] overflow-hidden md:grid-cols-[260px_minmax(0,1fr)]">
       <aside className=${'min-h-0 overflow-y-auto border-r border-slate-200 p-3 ' + (ui.chatOpen ? 'hidden md:block' : '')}><div className="mb-3 flex"><${Search} id="q-ch" v=${q} set=${setQ} ph="Kanal axtar" /></div>
         <h2 className="px-2.5 pb-1 text-[13px] font-semibold text-slate-600">Kanallar</h2>${x.chans.filter(c => has(q, c.id, c.d)).map(c => html`<${Row} key=${c.id} id=${c.id} label=${c.id} lead=${html`<${Ic} n="Hash" s=${16} />`} />`)}
-        ${x.can('chat.dm') && html`<h2 className="px-2.5 pb-1 pt-4 text-[13px] font-semibold text-slate-600">Şəxsi mesajlar</h2>`}${PEOPLE.filter(p => x.can('chat.dm') && p.active && p.id !== me && has(q, p.name, p.job)).map(p => html`<${Row} key=${p.id} id=${dmId(me, p.id)} label=${p.name} sub=${p.job + (p.on ? ', onlayn' : ', oflayn')} lead=${html`<span className="relative"><${Av} id=${p.id} s=${32} /><span className=${'absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white ' + (p.on ? 'bg-emerald-600' : 'bg-slate-400')} /></span>`} />`)}</aside>
+        ${x.can('chat.dm') && html`<h2 className="px-2.5 pb-1 pt-4 text-[13px] font-semibold text-slate-600">Şəxsi mesajlar</h2>`}${PEOPLE.filter(p => x.can('chat.dm') && p.active && p.id !== me && has(q, p.name, p.job)).map(p => html`<${Row} key=${p.id} id=${dmId(me, p.id)} label=${p.name} sub=${CLOUD ? p.job : p.job + (p.on ? ', onlayn' : ', oflayn')} lead=${html`<span className="relative"><${Av} id=${p.id} s=${32} />${!CLOUD && html`<span className=${'absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white ' + (p.on ? 'bg-emerald-600' : 'bg-slate-400')} />`}</span>`} />`)}</aside>
       <section className=${'min-h-0 min-w-0 flex-col ' + (ui.chatOpen ? 'flex' : 'hidden md:flex')}>
         <header className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-3 py-2"><${IBtn} n="ArrowLeft" label="Kanallara qayıt" cls="md:hidden" onClick=${() => setUi({ chatOpen: false })} /><div className="min-w-0 flex-1"><b className="block truncate">${isDm ? who(other).name : '#' + ch}</b><span className="block truncate text-[13px] text-slate-600">${isDm ? who(other).job : (CH.find(c => c.id === ch) || {}).d}</span></div><div className="flex w-full sm:w-52"><${Search} id="q-msg" v=${mq} set=${setMq} ph="Mesajlarda axtar" /></div></header>
         <div ref=${end} className="min-h-0 flex-1 overflow-y-auto px-4 py-3" aria-live="polite">${!shown.length && html`<${Empty} t=${mq ? 'Uyğun mesaj tapılmadı.' : 'Hələ mesaj yoxdur. İlk mesajı siz yazın.'} />`}${shown.map(m => html`<div key=${m.id} className="flex gap-3 py-2"><${Av} id=${m.by} /><div className="min-w-0 flex-1"><p className="text-sm"><b className="font-semibold">${who(m.by).name}</b> <span className="text-[13px] text-slate-600">${who(m.by).job}, ${fdt(m.ts)}</span></p>${m.text && html`<p data-raw="1" className="mt-0.5 text-[15px] leading-relaxed [overflow-wrap:anywhere]"><${Rich} t=${m.text} x=${x} /></p>`}${m.file && html`<div className="mt-1 inline-block max-w-full rounded-md border border-slate-200 p-2 text-sm">${m.file.img && html`<img src=${m.file.img} alt=${m.file.name} className="mb-1.5 max-h-48 max-w-full rounded" />`}<span className="flex items-center gap-2 [overflow-wrap:anywhere]"><${Ic} n="Paperclip" s=${15} />${m.file.name + ' (' + num(m.file.size / 1024, 0) + ' KB)'}</span></div>`}</div></div>`)}${x.typing && x.typing.ch === ch && html`<p className="py-2 text-sm text-slate-600">${who(x.typing.by).name} yazır…</p>`}</div>
@@ -929,13 +1056,14 @@ function Report({ x }) {
 
 /* ---------- G. Tənzimləmələr ---------- */
 const Lang = ({ x }) => html`<div className="flex flex-wrap gap-2" role="group" aria-label="Dil">${LANGS.map(([k, l]) => html`<button type="button" key=${k} data-raw="1" lang=${k} aria-pressed=${LANG === k} onClick=${() => x.setLang(k)} className=${'inline-flex min-h-11 items-center gap-2 rounded-md border px-4 text-sm font-semibold ' + (LANG === k ? 'border-slate-800 bg-slate-800 text-white' : 'border-slate-300 bg-white hover:bg-slate-50')}>${LANG === k && html`<${Ic} n="Check" s=${16} />`}${l}</button>`)}</div>`;
-const LocalNote = () => html`<p className="flex gap-2 rounded-md bg-amber-50 px-3 py-2.5 text-[13px] text-amber-950"><${Ic} n="Info" s=${17} c="mt-0.5" /><span>İşçi hesabları hələlik yalnız bu brauzerdə saxlanır. İşçinin öz cihazından girməsi üçün server lazımdır.</span></p>`;
+const LocalNote = () => CLOUD ? null : html`<p className="flex gap-2 rounded-md bg-amber-50 px-3 py-2.5 text-[13px] text-amber-950"><${Ic} n="Info" s=${17} c="mt-0.5" /><span>İşçi hesabları hələlik yalnız bu brauzerdə saxlanır. İşçinin öz cihazından girməsi üçün server lazımdır.</span></p>`;
 function MyPw({ x }) {
   const [f, setF] = useState({ a: '', b: '', c: '' }), [e, setE] = useState({}), [busy, setBusy] = useState(false), on = k => ev => { setF({ ...f, [k]: ev.target.value }); setE({}); };
   const go = async ev => {
     ev.preventDefault(); if (busy) return;
     if (f.b.length < 8) return setE({ b: 'Parol ən azı 8 simvol olmalıdır.' }); if (f.b !== f.c) return setE({ c: 'Parollar eyni deyil.' });
     setBusy(true); const u = who(x.me);
+    if (CLOUD) { try { const c = AU.currentUser; await c.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(c.email, f.a)); await c.updatePassword(f.b); setF({ a: '', b: '', c: '' }); x.say('Parol dəyişdirildi.'); } catch (er) { const t = cloudErr(er); setE({ a: t.startsWith('İstifadəçi adı') ? 'Hazırkı parol yanlışdır.' : t }); } finally { setBusy(false); } return; }
     try { if (await hashPw(f.a, u.salt) !== u.hash) return setE({ a: 'Hazırkı parol yanlışdır.' }); const n = { ...u }; await setPw(n, f.b); x.putUser(n); setF({ a: '', b: '', c: '' }); x.say('Parol dəyişdirildi.'); } finally { setBusy(false); }
   };
   return html`<form onSubmit=${go} className="grid max-w-sm gap-3"><${Fld} l="Hazırkı parol" err=${e.a}><input id="pw-a" type="password" autoComplete="current-password" className="inp" value=${f.a} onChange=${on('a')} /><//><${Fld} l="Yeni parol" err=${e.b} hint="Ən azı 8 simvol."><input id="pw-b" type="password" autoComplete="new-password" className="inp" value=${f.b} onChange=${on('b')} /><//><${Fld} l="Parolu təkrar yazın" err=${e.c}><input id="pw-c" type="password" autoComplete="new-password" className="inp" value=${f.c} onChange=${on('c')} /><//><div><${Btn} type="submit" kind="dark" dim=${busy}>Parolu dəyiş<//></div></form>`;
@@ -944,7 +1072,7 @@ function Settings({ x }) {
   const u = who(x.me);
   return html`<div><${Head} t="Tənzimləmələr" /><div className="grid grid-cols-[minmax(0,1fr)] gap-4">
     <${Card} title="Platformanın dili"><div className="p-4"><${Lang} x=${x} /><p className="mt-3 max-w-[70ch] text-sm text-slate-600">Menyu, düymə və statuslar seçdiyiniz dildə görünür. İşçilərin yazdığı mətnlər yazıldığı dildə qalır.</p></div><//>
-    <${Card} title="Hesabım" right=${html`<${Btn} icon="LogOut" onClick=${x.logout}>Çıxış<//>`}><div className="grid gap-5 p-4 md:grid-cols-2"><div className="flex items-start gap-3"><${Av} id=${x.me} s=${48} /><div><b className="block text-lg font-semibold">${u.name}</b><span className="block text-sm text-slate-600">${u.admin ? 'Administrator' : RL[u.role]}</span><span className="mt-2 block text-sm">${x.allowed.length === ALLP.length ? 'Bütün layihələr' : x.allowed.map(pname).join(', ')}</span></div></div>${u.hash ? html`<${MyPw} x=${x} />` : html`<p className="text-sm text-slate-600">Administratorun parolu saytın kodunda təyin olunub və buradan dəyişmir.</p>`}</div><//>
+    <${Card} title="Hesabım" right=${html`<${Btn} icon="LogOut" onClick=${x.logout}>Çıxış<//>`}><div className="grid gap-5 p-4 md:grid-cols-2"><div className="flex items-start gap-3"><${Av} id=${x.me} s=${48} /><div><b className="block text-lg font-semibold">${u.name}</b><span className="block text-sm text-slate-600">${u.admin ? 'Administrator' : RL[u.role]}</span><span className="mt-2 block text-sm">${x.allowed.length === ALLP.length ? 'Bütün layihələr' : x.allowed.map(pname).join(', ')}</span></div></div>${CLOUD || u.hash ? html`<${MyPw} x=${x} />` : html`<p className="text-sm text-slate-600">Administratorun parolu saytın kodunda təyin olunub və buradan dəyişmir.</p>`}</div><//>
   </div></div>`;
 }
 /* Yalnız administrator: hesab yaratmaq və icazələr */
@@ -956,13 +1084,22 @@ function Users({ x }) {
   </div></div>`;
 }
 /* ---------- Giriş ekranı ---------- */
-function Login({ setLang, enter }) {
-  const [f, setF] = useState({ login: '', pw: '' }), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [show, setShow] = useState(false);
+function Login({ setLang, enter, msg }) {
+  const [f, setF] = useState({ login: '', pw: '' }), [err, setErr] = useState(msg || ''), [busy, setBusy] = useState(false), [show, setShow] = useState(false);
   const on = k => ev => { setF({ ...f, [k]: ev.target.value }); setErr(''); };
   const go = async ev => {
     ev.preventDefault(); if (busy) return; const login = f.login.trim().toLowerCase();
     if (!window.crypto || !crypto.subtle) return setErr('Bu brauzer parolu qorumağı dəstəkləmir. Səhifəni https ünvanından açın.');
-    setBusy(true); syncAuth();
+    setBusy(true);
+    if (CLOUD) {
+      try {
+        let mail = 'admin@' + MAILD;
+        if (login !== 'admin') { const l = okLogin(login) ? await FS.collection('logins').doc(login).get() : { exists: false }; if (!l.exists) return setErr('İstifadəçi adı və ya parol yanlışdır.'); mail = l.data().mail; }
+        await AU.signInWithEmailAndPassword(mail, f.pw.trim());
+      } catch (er) { setErr(cloudErr(er)); } finally { setBusy(false); }
+      return;
+    }
+    syncAuth();
     try {
       const adm = login === ADMIN.login, u = adm ? AUTH.users[0] : AUTH.users.find(q => q.login === login && q.hash), ref = adm ? ADMIN : u, h = await hashPw(f.pw, ref ? ref.salt : 'x');
       if (!u) return setErr('Bu brauzerdə belə hesab yoxdur. İşçi hesabı hələlik yalnız yaradıldığı brauzerdə işləyir.');
@@ -991,17 +1128,18 @@ function Modals({ x }) {
   if (m.t === 'user') {
     if (!who(x.me).admin) return null;
     const old = f.id && who(f.id), go = async () => {
-      if (f.admin) { if (bad({ name: !f.name.trim() && 'Ad və soyadı yazın.' })) return; x.putUser({ ...old, name: f.name.trim() }); x.say('İstifadəçi yadda saxlandı.'); return close(); }
-      const login = f.login.trim().toLowerCase(), need = !old || !old.hash;
-      if (bad({ name: !f.name.trim() && 'Ad və soyadı yazın.', login: !okLogin(login) ? 'Ən azı 3 simvol: latın hərfləri, rəqəm, nöqtə, defis.' : (login === ADMIN.login || PEOPLE.some(p => p.login === login && p.id !== f.id)) && 'Bu istifadəçi adı artıq var.', pw: (need || f.pw) && f.pw.length < 8 && 'Parol ən azı 8 simvol olmalıdır.', projects: !f.projects.length && 'Ən azı bir layihə seçin.', perms: !f.perms.length && 'Ən azı bir icazə seçin.' })) return;
+      if (f.admin) { if (bad({ name: !f.name.trim() && 'Ad və soyadı yazın.' })) return; try { await x.putUser({ ...old, name: f.name.trim() }); } catch (er) { return x.setModal({ ...m, e: { name: cloudErr(er) } }); } x.say('İstifadəçi yadda saxlandı.'); return close(); }
+      const login = f.login.trim().toLowerCase(), need = !old || !old.hash || (CLOUD && old.login !== login);
+      if (m.busy) return;
+      if (bad({ name: !f.name.trim() && 'Ad və soyadı yazın.', login: !okLogin(login) ? 'Ən azı 3 simvol: latın hərfləri, rəqəm, nöqtə, defis.' : (login === ADMIN.login || PEOPLE.some(p => p.login === login && p.id !== f.id)) && 'Bu istifadəçi adı artıq var.', pw: (need || f.pw) && f.pw.trim().length < 8 && (old && old.hash && !f.pw ? 'İstifadəçi adını dəyişəndə yeni parol da verin.' : 'Parol ən azı 8 simvol olmalıdır.'), projects: !f.projects.length && 'Ən azı bir layihə seçin.', perms: !f.perms.length && 'Ən azı bir icazə seçin.' })) return;
       const u = { col: COLS[PEOPLE.length % COLS.length], on: true, ...(old || { id: 'u' + uid() }), name: f.name.trim(), job: f.job.trim() || RL[f.role], role: f.role, login, projects: f.projects, active: f.active, perms: ALLPERM.filter(q => f.perms.includes(q)), own: f.own };
-      if (f.pw) await setPw(u, f.pw);
-      x.putUser(u); x.say('İstifadəçi yadda saxlandı.');
-      f.pw ? x.setModal({ t: 'cred', text: `${tr('İstifadəçi adı')}: ${login}\n${tr('Parol')}: ${f.pw}${location.protocol === 'https:' && !window.claude ? '\n' + location.origin + location.pathname : ''}` }) : close();
+      if (CLOUD) { x.setModal({ ...m, busy: true }); try { await x.putUser(u, f.pw.trim(), old); } catch (er) { return x.setModal({ ...m, e: { login: cloudErr(er) } }); } } else { if (f.pw) await setPw(u, f.pw); x.putUser(u); }
+      x.say('İstifadəçi yadda saxlandı.');
+      f.pw ? x.setModal({ t: 'cred', text: `${tr('İstifadəçi adı')}: ${login}\n${tr('Parol')}: ${f.pw.trim()}${location.protocol === 'https:' && !window.claude ? '\n' + location.origin + location.pathname : ''}` }) : close();
     };
     const flip = (g, k, onn) => { const v = g[2][0][0], solo = k === 'money'; let p = f.perms.filter(q => q !== k); if (onn) p = [...p, k, ...(solo || p.includes(v) || k === v ? [] : [v])]; else if (k === v) p = p.filter(q => q === 'money' || !g[2].some(z => z[0] === q)); set({ perms: p }); };
     if (f.admin) return html`<${Modal} title="İstifadəçini redaktə et" close=${close} foot=${html`<${Btn} onClick=${close}>Ləğv et<//><${Btn} kind="main" onClick=${go}>Yadda saxla<//>`}><${Fld} l="Ad və soyad" err=${e.name}><input id="u-name" className="inp" value=${f.name} onChange=${on('name')} /><//><p className="mt-3 text-sm text-slate-600">Administrator bütün layihələri görür.</p><//>`;
-    return html`<${Modal} wide title=${f.id ? 'İstifadəçini redaktə et' : 'Yeni hesab yarat'} close=${close} foot=${html`<${Btn} onClick=${close}>Ləğv et<//><${Btn} kind="main" onClick=${go}>Yadda saxla<//>`}><div className="grid gap-3 sm:grid-cols-2"><${Fld} l="Ad və soyad" err=${e.name}><input id="u-name" className="inp" value=${f.name} onChange=${on('name')} /><//><${Fld} l="Vəzifə"><input id="u-job" className="inp" value=${f.job} onChange=${on('job')} /><//>
+    return html`<${Modal} wide title=${f.id ? 'İstifadəçini redaktə et' : 'Yeni hesab yarat'} close=${close} foot=${html`<${Btn} onClick=${close}>Ləğv et<//><${Btn} kind="main" dim=${m.busy} onClick=${go}>Yadda saxla<//>`}><div className="grid gap-3 sm:grid-cols-2"><${Fld} l="Ad və soyad" err=${e.name}><input id="u-name" className="inp" value=${f.name} onChange=${on('name')} /><//><${Fld} l="Vəzifə"><input id="u-job" className="inp" value=${f.job} onChange=${on('job')} /><//>
       <${Fld} l="İstifadəçi adı" err=${e.login}><input id="u-login" autoComplete="off" autoCapitalize="none" spellCheck="false" className="inp" value=${f.login} onChange=${on('login')} /><//><${Fld} l="İcazə rolu"><${Sel} id="u-role" value=${f.role} onChange=${ev => set({ role: ev.target.value, perms: rolePerms(ev.target.value), own: !!ROLE[ev.target.value][2] })} opts=${Object.entries(RL)} /><//>
       <div className="sm:col-span-2"><div className="flex items-start gap-2"><div className="flex-1"><${Fld} l=${old && old.hash ? 'Yeni parol' : 'Parol'} err=${e.pw} hint=${old && old.hash ? 'Boş saxlasanız, parol dəyişmir.' : 'Ən azı 8 simvol.'}><input id="u-pw" autoComplete="off" spellCheck="false" className="inp" value=${f.pw} onChange=${on('pw')} /><//></div><${Btn} cls="mt-6" onClick=${() => set({ pw: genPw() })}>Parol yarat<//></div></div>
       <fieldset className="sm:col-span-2"><legend className="mb-1 text-sm font-medium text-slate-700">Girə biləcəyi layihələr</legend>${PROJ.map(p => html`<label key=${p.id} className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" id=${'u-p-' + p.id} className="h-5 w-5 accent-slate-800" checked=${f.projects.includes(p.id)} onChange=${ev => set({ projects: ev.target.checked ? [...f.projects, p.id] : f.projects.filter(q => q !== p.id) })} />${p.name}</label>`)}${e.projects && html`<span className="text-[13px] text-red-700">${e.projects}</span>`}</fieldset>
@@ -1012,7 +1150,7 @@ function Modals({ x }) {
   if (m.t === 'task') {
     const go = () => { if (bad({ title: !f.title.trim() && 'İşin adını yazın.', due: !f.due && 'Tarix seçin.' })) return; x.saveTask({ ...f, title: f.title.trim() }); close(); };
     return html`<${Modal} title=${f.id ? 'Tapşırığı redaktə et' : 'Yeni tapşırıq'} close=${close} foot=${html`<${Btn} onClick=${close}>Ləğv et<//><${Btn} kind="main" onClick=${go}>Yadda saxla<//>`}><div className="grid gap-3 sm:grid-cols-2"><div className="sm:col-span-2"><${Fld} l="İşin adı" err=${e.title}><input id="t-title" className="inp" value=${f.title} onChange=${on('title')} /><//></div>
-      <${Fld} l="Obyekt"><${Sel} id="t-obj" value=${f.obj} onChange=${on('obj')} opts=${objs} /><//><${Fld} l="Kateqoriya"><${Sel} id="t-cat" value=${f.cat} onChange=${on('cat')} opts=${T_CAT} /><//><${Fld} l="Məsul şəxs"><${Sel} id="t-by" value=${f.by} onChange=${on('by')} opts=${PEOPLE.filter(p => p.id === f.by || (p.active && (p.admin || p.projects.includes(f.obj)))).map(p => [p.id, p.name])} /><//><${Fld} l="Son tarix" err=${e.due}><input id="t-due" type="date" className="inp" value=${f.due} onChange=${on('due')} /><//><${Fld} l="Prioritet"><${Sel} id="t-pri" value=${f.pri} onChange=${on('pri')} opts=${PRI} /><//><${Fld} l="Status"><${Sel} id="t-st" value=${f.st} onChange=${on('st')} opts=${T_ST} /><//></div><//>`;
+      <${Fld} l="Obyekt"><${Sel} id="t-obj" disabled=${CLOUD && !!f.id && !(x.can('task.del') && x.can('task.add'))} value=${f.obj} onChange=${on('obj')} opts=${objs} /><//><${Fld} l="Kateqoriya"><${Sel} id="t-cat" value=${f.cat} onChange=${on('cat')} opts=${T_CAT} /><//><${Fld} l="Məsul şəxs"><${Sel} id="t-by" value=${f.by} onChange=${on('by')} opts=${PEOPLE.filter(p => p.id === f.by || (p.active && (p.admin || p.projects.includes(f.obj)))).map(p => [p.id, p.name])} /><//><${Fld} l="Son tarix" err=${e.due}><input id="t-due" type="date" className="inp" value=${f.due} onChange=${on('due')} /><//><${Fld} l="Prioritet"><${Sel} id="t-pri" value=${f.pri} onChange=${on('pri')} opts=${PRI} /><//><${Fld} l="Status"><${Sel} id="t-st" value=${f.st} onChange=${on('st')} opts=${T_ST} /><//></div><//>`;
   }
   if (m.t === 'mat') {
     const go = () => { const q = pos(f.qty), mn = pos(f.min), pr = pos(f.price); if (bad({ name: !f.name.trim() && 'Materialın adını yazın.', qty: !(q >= 0) && 'Düzgün miqdar yazın.', min: !(mn >= 0) && 'Düzgün limit yazın.', price: !(pr >= 0) && 'Düzgün qiymət yazın.' })) return; x.addMat({ ...f, name: f.name.trim(), qty: q, min: mn, price: pr }); close(); };
@@ -1070,15 +1208,16 @@ const hashPage = () => { const h = location.hash.slice(1); return NAV.some(n => 
 let hot = {};
 function App({ start, me, logout, setLang }) {
   const user = who(me), allowed = user.admin ? ALLP : ALLP.filter(p => user.projects.includes(p)), [, bump] = useState(0), [acct, setAcct] = useState(false);
-  const [db, setDb] = useState(load), [page, setPage] = useState(hashPage), [obj0, setObj] = useState(start.obj || 'all'), [modal, setModal] = useState(start.modal || null);
+  const [db, setDb] = useState(() => CLOUD ? CL.db : load()), [page, setPage] = useState(hashPage), [obj0, setObj] = useState(start.obj || 'all'), [modal, setModal] = useState(start.modal || null);
   const [ui, setUi0] = useState({ kan: true, ch: 'umumi', chatOpen: false, onlyCrit: false, reqSt: 'Hamısı', month: '', draft: '', ...start.ui }), [menu, setMenu] = useState(false), [bell, setBell] = useState(false), [toast, setToast] = useState(null), [typing, setTyping] = useState(null), [mark, setMark] = useState('');
   const live = useRef(db); live.current = db; const obj = allowed.length === 1 ? allowed[0] : obj0 !== 'all' && !allowed.includes(obj0) ? 'all' : obj0, as = user.admin && ui.asRole, perms = as ? rolePerms(as) : user.admin ? ALLPERM : user.perms, own = as ? !!ROLE[as][2] : !!user.own, can = p => perms.includes(p), myMats = db.mats.filter(m => m.objs.some(o => allowed.includes(o)));
   hot = { obj, modal: modal && ['user', 'cred'].includes(modal.t) ? null : modal, ui };
   const setUi = o => setUi0(u => ({ ...u, ...o }));
-  const act = fn => { const d = JSON.parse(JSON.stringify(live.current)); fn(d); live.current = d; save(d); setDb(d); };
+  const act = fn => { const d = JSON.parse(JSON.stringify(live.current)); const a = live.current; fn(d); live.current = d; if (CLOUD) cloudPush(a, d); else save(d); setDb(d); };
+  const nid = (d, k, base, ids) => { if (!CLOUD) return Math.max(base, ...ids) + 1; d.cnt[k] = (d.cnt[k] || base) + 1; return d.cnt[k]; };
   const say = (t, bad) => setToast({ t, bad, k: Date.now() });
   const lg = (d, k, o, text, go) => { d.log.unshift({ ts: Date.now(), by: me, obj: o, k, text, go }); d.log = d.log.slice(0, 80); };
-  useEffect(() => { saveWarn = () => say('Brauzer yaddaşı doludur və ya bağlıdır: dəyişikliklər saxlanmaya bilər.', true); save(live.current); scrollTo(0, 0); const h = () => setPage(hashPage()); const st = e => { if (e.key === KEY && e.newValue) { const d = load(); live.current = d; setDb(d); } if (e.key === AKEY) bump(n => n + 1); }; addEventListener('hashchange', h); addEventListener('storage', st); return () => { removeEventListener('hashchange', h); removeEventListener('storage', st); }; }, []);
+  useEffect(() => { saveWarn = () => say('Brauzer yaddaşı doludur və ya bağlıdır: dəyişikliklər saxlanmaya bilər.', true); if (CLOUD) { CL.onDb = d => { live.current = d; setDb(d); }; CL.onPeople = () => bump(n => n + 1); CL.onErr = e => say(e.code === 'permission-denied' ? 'Dəyişiklik saxlanmadı. Səhifəni yeniləyib təkrar edin.' : cloudErr(e), true); if (CL.db) CL.onDb(CL.db); } else save(live.current); scrollTo(0, 0); const h = () => setPage(hashPage()); const st = e => { if (CLOUD) return; if (e.key === KEY && e.newValue) { const d = load(); live.current = d; setDb(d); } if (e.key === AKEY) bump(n => n + 1); }; addEventListener('hashchange', h); addEventListener('storage', st); return () => { removeEventListener('hashchange', h); removeEventListener('storage', st); }; }, []);
   useEffect(() => { if (!toast) return; const i = setTimeout(() => setToast(null), 4200); return () => clearTimeout(i); }, [toast]);
   const go = (p, o) => { if (o) setUi(o); setPage(p); setMenu(false); setBell(false); location.hash = p; scrollTo(0, 0); };
   const unread = ch => (db.msgs[ch] || []).filter(m => m.by !== me && m.ts > (db.read[me + '|' + ch] || db.readBase)).length;
@@ -1089,16 +1228,16 @@ function App({ start, me, logout, setLang }) {
     seeTask: t => x.inObj(t.obj) && can('task.view') && (!own || t.by === me), seeReq: r => x.inObj(r.obj) && x.seeReqAny(r), seeReqAny: r => allowed.includes(r.obj) && can('req.view') && (!own || r.by === me),
     seeLog: l => can({ task: 'task.view', req: 'req.view' }[l.k] || 'stock.view') && (!own || l.by === me),
     objOpts: [...(allowed.length > 1 ? [['all', 'Bütün Obyektlər']] : []), ...PROJ.filter(p => allowed.includes(p.id)).map(p => [p.id, p.name])], chans: CH.filter(c => !c.p || allowed.includes(c.p)),
-    putUser: u => { if (!user.admin && u.id !== me) return deny(); saveAuth({ ...AUTH, users: PEOPLE.some(p => p.id === u.id) ? PEOPLE.map(p => p.id === u.id ? u : p) : [...PEOPLE, u] }); bump(n => n + 1); },
+    putUser: (u, pw, old) => { if (!user.admin && u.id !== me) return deny(); if (CLOUD) return cloudSaveUser(u, pw, old); saveAuth({ ...AUTH, users: PEOPLE.some(p => p.id === u.id) ? PEOPLE.map(p => p.id === u.id ? u : p) : [...PEOPLE, u] }); bump(n => n + 1); },
     openReq: id => setModal({ t: 'req', id, f: {} }),
     openRef: id => { if (id.startsWith('SRQ')) return live.current.reqs.some(r => r.id === id && x.seeReqAny(r)) ? x.openReq(id) : say(id + ' tapılmadı.', true); if (!can('stock.view') || !myMats.some(m => m.code === id)) return say(id + ' tapılmadı.', true); setObj('all'); setMark(id); go('anbar', { onlyCrit: false }); },
     markRead: ch => act(d => { d.read[me + '|' + ch] = Date.now(); }),
     newReq: () => !can('req.add') ? deny() : setModal({ t: 'newreq', f: { title: '', obj: obj === 'all' ? allowed[0] : obj, type: R_TYPE[0], pri: 'Normal', need: plus(3), desc: '', code: myMats[0] ? myMats[0].code : '', qty: '' } }),
     newMove: o => (can('stock.in') || can('stock.out')) && myMats.length ? setModal({ t: 'move', f: { type: can('stock.in') ? 'Mədaxil' : 'Məxaric', code: myMats[0] ? myMats[0].code : '', qty: '', obj: obj === 'all' ? allowed[0] : obj, note: '', ...o } }) : deny(),
     nextTask: t => { if (!can('task.status')) return deny(); const c = taskSt(t), n = c === 'Planlaşdırılır' ? 'Davam edir' : c === 'Tamamlanıb' ? 'Planlaşdırılır' : 'Tamamlanıb'; act(d => { const q = d.tasks.find(z => z.id === t.id); q.st = n; lg(d, 'task', t.obj, `“${t.title}”: ${taskSt(q)}`, 'isler'); }); },
-    saveTask: f => { if (!can(f.id ? 'task.edit' : 'task.add')) return deny(); act(d => { if (f.id) d.tasks[d.tasks.findIndex(t => t.id === f.id)] = f; else { f.id = 'TSK-' + (Math.max(200, ...d.tasks.map(t => +t.id.slice(4))) + 1); d.tasks.unshift(f); lg(d, 'task', f.obj, `“${f.title}” tapşırığını əlavə etdi`, 'isler'); } }); say('Tapşırıq yadda saxlandı.'); },
+    saveTask: f => { if (!can(f.id ? 'task.edit' : 'task.add')) return deny(); act(d => { if (f.id) d.tasks[d.tasks.findIndex(t => t.id === f.id)] = f; else { f.id = 'TSK-' + nid(d, 'task', 200, d.tasks.map(t => +t.id.slice(4))); d.tasks.unshift(f); lg(d, 'task', f.obj, `“${f.title}” tapşırığını əlavə etdi`, 'isler'); } }); say('Tapşırıq yadda saxlandı.'); },
     delTask: id => { if (!can('task.del')) return deny(); act(d => { const t = d.tasks.find(q => q.id === id); lg(d, 'task', t.obj, `“${t.title}” tapşırığını sildi`, 'isler'); d.tasks = d.tasks.filter(q => q.id !== id); }); say('Tapşırıq silindi.'); },
-    addMat: f => { if (!can('stock.new')) return deny(); act(d => { const code = 'MAT-' + String(Math.max(0, ...d.mats.map(m => +m.code.slice(4))) + 1).padStart(3, '0'); d.mats.push({ ...f, code, objs: obj === 'all' ? allowed : [obj] }); lg(d, 'mat', obj === 'all' ? '' : obj, `${f.name} materialını əlavə etdi`, 'anbar'); }); say('Material əlavə olundu.'); },
+    addMat: f => { if (!can('stock.new')) return deny(); act(d => { const code = 'MAT-' + String(nid(d, 'mat', 0, d.mats.map(m => +m.code.slice(4)))).padStart(3, '0'); d.mats.push({ ...f, code, objs: obj === 'all' ? allowed : [obj] }); lg(d, 'mat', obj === 'all' ? '' : obj, `${f.name} materialını əlavə etdi`, 'anbar'); }); say('Material əlavə olundu.'); },
     addMove: f => {
       if (!can(f.type === 'Məxaric' ? 'stock.out' : 'stock.in')) return deny();
       const out = f.type === 'Məxaric', m0 = live.current.mats.find(m => m.code === f.code);
@@ -1111,7 +1250,7 @@ function App({ start, me, logout, setLang }) {
       });
       setModal(null); say(`${m0.name}: yeni qalıq ${num(live.current.mats.find(m => m.code === f.code).qty)} ${m0.unit}.`);
     },
-    addReq: f => { let id; act(d => { id = 'SRQ-' + (Math.max(100, ...d.reqs.map(r => +r.id.slice(4))) + 1); d.reqs.unshift({ ...f, id, st: 'Gözləyir', by: me, ts: Date.now(), notes: [] }); lg(d, 'req', f.obj, `#${id} “${f.title}” sorğusunu yaratdı`, id); }); setModal(null); say(id + ' yaradıldı.'); },
+    addReq: f => { let id; act(d => { id = 'SRQ-' + nid(d, 'req', 100, d.reqs.map(r => +r.id.slice(4))); d.reqs.unshift({ ...f, id, st: 'Gözləyir', by: me, ts: Date.now(), notes: [] }); lg(d, 'req', f.obj, `#${id} “${f.title}” sorğusunu yaratdı`, id); }); setModal(null); say(id + ' yaradıldı.'); },
     moveReq: (id, to) => {
       const r = live.current.reqs.find(q => q.id === id); if (!r || r.st === to) return;
       if (!NEXT[r.st].includes(to)) return say(`“${r.st}” statusundan birbaşa “${to}” statusuna keçmək olmur.`, true);
@@ -1121,6 +1260,7 @@ function App({ start, me, logout, setLang }) {
     addNote: (id, text) => act(d => d.reqs.find(r => r.id === id).notes.push({ by: me, ts: Date.now(), text })),
     send: (ch, o) => {
       act(d => { (d.msgs[ch] = d.msgs[ch] || []).push({ id: uid(), by: me, ts: Date.now(), ...o }); d.read[me + '|' + ch] = Date.now(); });
+      if (CLOUD) return;
       const a = autoReply(live.current, ch, me, o.text, o.file, allowed, can, x.seeReqAny); if (!a) return;
       setTimeout(() => setTyping({ ch, by: a.by }), 600); setTimeout(() => { setTyping(null); act(d => d.msgs[ch].push({ id: uid(), by: a.by, ts: Date.now(), text: a.text })); }, 2200);
     },
@@ -1141,7 +1281,7 @@ function App({ start, me, logout, setLang }) {
     <aside className=${'noprint fixed inset-y-0 left-0 z-40 flex w-60 flex-col bg-slate-900 text-slate-200 transition-transform lg:visible lg:translate-x-0 ' + (menu ? '' : 'invisible -translate-x-full')}>
       <div className="flex items-center gap-3 px-5 py-5"><span className="flex h-9 w-9 items-center justify-center rounded-md bg-amber-500 text-slate-950"><${Ic} n="HardHat" s=${21} /></span><span className="font-semibold leading-tight text-white">Tikinti<br />platforması</span></div>
       <nav className="flex-1 overflow-y-auto px-3" aria-label="Əsas menyu">${nav.map(([id, l, i]) => html`<button type="button" key=${id} aria-current=${cur === id ? 'page' : undefined} onClick=${() => go(id)} className=${'mb-1 flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-left text-[15px] ' + (cur === id ? 'bg-slate-700 font-semibold text-white' : 'hover:bg-slate-800')}><${Ic} n=${i} c=${cur === id ? 'text-amber-400' : ''} /><span className="flex-1">${l}</span>${badge[id] > 0 && html`<span className="rounded-full bg-amber-500 px-2 text-[13px] font-bold text-slate-950">${badge[id]}</span>`}</button>`)}</nav>
-      <div className="border-t border-slate-700 p-3"><p className="px-2 pb-1 text-[13px] text-slate-400">Demo məlumat. Dəyişikliklər bu brauzerdə saxlanır.</p>${user.admin && html`<button type="button" onClick=${() => { setMenu(false); setModal({ t: 'ask', title: 'Demo məlumatı bərpa et', text: 'Etdiyiniz bütün dəyişikliklər silinəcək və ilkin nümunə məlumat qayıdacaq. Hesablar qalacaq.', yes: 'Bərpa et', run: 'reset' }); }} className="flex min-h-11 w-full items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-slate-800"><${Ic} n="RotateCcw" s=${16} />Demo məlumatı bərpa et</button>`}</div>
+      <div className="border-t border-slate-700 p-3"><p className="px-2 pb-1 text-[13px] text-slate-400">${CLOUD ? 'Məlumat ümumi serverdə saxlanır.' : 'Demo məlumat. Dəyişikliklər bu brauzerdə saxlanır.'}</p>${!CLOUD && user.admin && html`<button type="button" onClick=${() => { setMenu(false); setModal({ t: 'ask', title: 'Demo məlumatı bərpa et', text: 'Etdiyiniz bütün dəyişikliklər silinəcək və ilkin nümunə məlumat qayıdacaq. Hesablar qalacaq.', yes: 'Bərpa et', run: 'reset' }); }} className="flex min-h-11 w-full items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-slate-800"><${Ic} n="RotateCcw" s=${16} />Demo məlumatı bərpa et</button>`}</div>
     </aside>
     <header className="noprint sticky top-0 z-20 flex items-center gap-2 border-b border-slate-200 bg-white px-3 py-2 sm:px-5">
       <${IBtn} n="Menu" label="Menyunu aç" cls="lg:hidden" onClick=${() => setMenu(true)} />
@@ -1157,11 +1297,41 @@ function App({ start, me, logout, setLang }) {
     <div aria-live="polite" className="noprint pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex justify-center px-4">${toast && html`<p key=${toast.k} className=${'rounded-md px-4 py-3 text-sm font-medium text-white shadow-xl ' + (toast.bad ? 'bg-red-800' : 'bg-slate-800')}>${toast.t}</p>`}</div>
   </div>`;
 }
+/* Server rejimi: giriş, ilk quraşdırma və icazələr dəyişəndə yenidən qoşulma */
+function CloudRoot({ start, setLang }) {
+  const [st, setSt] = useState({ p: 'wait' }), [busy, setBusy] = useState(false), gen = useRef(0);
+  const out = msg => { gen.current++; cloudStop(); hot = {}; setSt({ p: 'login', msg }); };
+  const openApp = async (id, prof, g) => { await cloudStart(id, prof); if (g === gen.current) setSt({ p: 'app', me: id, k: Date.now() }); };
+  useEffect(() => {
+    let un = null;
+    const off = AU.onAuthStateChanged(async u => {
+      un && un(); un = null; const g = ++gen.current; if (!u) { cloudStop(); return setSt(s => ({ p: 'login', msg: s.msg })); }
+      setSt({ p: 'wait' });
+      try {
+        if (u.uid === ADMIN_UID) { const c = await FS.collection('meta').doc('counters').get(); if (!c.exists) return setSt({ p: 'setup' }); return await openApp('admin', adminUser(), g); }
+        const a = await FS.collection('accounts').doc(u.uid).get(); if (!a.exists) { out('İstifadəçi adı və ya parol yanlışdır.'); return AU.signOut(); }
+        const id = a.data().pid; let last = '';
+        un = FS.collection('users').doc(id).onSnapshot(async s => {
+          const v = s.data(); if (!v || !v.active) { out('Bu hesab bloklanıb. Administratora müraciət edin.'); return AU.signOut(); }
+          const k = JSON.stringify([v.perms, v.projects, v.own, v.name, v.role]); if (k === last) return; last = k; const g2 = ++gen.current;
+          setSt({ p: 'wait' }); try { await openApp(id, { ...v, id, admin: false }, g2); } catch (e) { out(cloudErr(e)); }
+        }, () => { out('Bu hesab bloklanıb. Administratora müraciət edin.'); AU.signOut(); });
+      } catch (e) { console.warn(e); out(cloudErr(e)); AU.signOut(); }
+    });
+    return () => { off(); un && un(); };
+  }, []);
+  const logout = () => { location.hash = 'panel'; out(''); AU.signOut(); };
+  if (st.p === 'wait') return html`<div className="boot">Yüklənir…</div>`;
+  if (st.p === 'login') return html`<${Login} setLang=${setLang} enter=${() => {}} msg=${st.msg} />`;
+  if (st.p === 'setup') return html`<div className="mx-auto max-w-lg p-5 pt-[12vh]"><${Card} title="Serveri hazırlayın"><div className="grid gap-4 p-4"><p>Bu brauzerdəki işçilər, tapşırıqlar, anbar və digər məlumat ümumi serverə köçürüləcək. Bu addım bir dəfə edilir. İşçilərə yeni parol verməlisiniz.</p>${st.err && html`<p role="alert" className="text-sm font-medium text-red-700">${st.err}</p>`}<div className="flex gap-2"><${Btn} kind="main" dim=${busy} onClick=${async () => { if (busy) return; setBusy(true); try { await cloudSetup(); await openApp('admin', adminUser(), gen.current); } catch (e) { console.warn(e); setSt({ p: 'setup', err: cloudErr(e) }); } finally { setBusy(false); } }}>${busy ? 'Köçürülür…' : 'Serverə köçür'}<//><${Btn} onClick=${logout}>Çıxış<//></div></div><//></div>`;
+  return html`<${App} key=${st.k} start=${start} me=${st.me} logout=${logout} setLang=${setLang} />`;
+}
 function Root({ start }) {
   const ok = id => { const u = AUTH.users.find(q => q.id === id); return u && u.active && (u.hash || u.admin) ? id : null; };
   const [me, setMe] = useState(() => ok(AUTH.session)), [, bump] = useState(0);
   const setLang = l => { LANG = l; document.documentElement.lang = l; document.title = tr('Tikinti idarəetmə platforması'); try { localStorage.setItem(LKEY, l); } catch (e) {} bump(n => n + 1); };
   const logout = () => { saveAuth({ ...AUTH, session: null }); hot = {}; location.hash = 'panel'; setMe(null); };
+  if (CLOUD) return AU ? html`<${CloudRoot} start=${start} setLang=${setLang} />` : html`<div className="boot">Serverlə əlaqə alınmadı. Yenidən yoxlayın.</div>`;
   return me ? html`<${App} key=${me} start=${start} me=${me} logout=${logout} setLang=${setLang} />` : html`<${Login} setLang=${setLang} enter=${setMe} />`;
 }
 document.title = tr('Tikinti idarəetmə platforması');
