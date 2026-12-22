@@ -60,6 +60,7 @@ if (!window.React || !window.ReactDOM || !window.htm || !window.LucideReact || !
 const { useState, useEffect, useRef } = React;
 /* ---------- Dillər: açar Azərbaycan mətnidir, sonra ingilis və rus ---------- */
 const DICT = {
+  "Bu brauzerdə belə hesab yoxdur. İşçi hesabı hələlik yalnız yaradıldığı brauzerdə işləyir.": ["No such account in this browser. For now, a staff account works only in the browser where it was created.", "В этом браузере нет такого аккаунта. Пока аккаунт сотрудника работает только в том браузере, где он создан."],
   "Yeni hesab yarat": ["Create new account", "Создать новый аккаунт"],
   "Hesabları yalnız administrator yarada, dəyişə və bloklaya bilər.": ["Only the administrator can create, change and block accounts.", "Только администратор может создавать, изменять и блокировать аккаунты."],
   "Ad, istifadəçi adı və ya vəzifə axtar": ["Search name, username or job", "Поиск по имени, логину или должности"],
@@ -602,6 +603,9 @@ try {
 } catch (e) {}
 let PEOPLE = AUTH.users;
 function saveAuth(a) { AUTH = a; PEOPLE = a.users; try { localStorage.setItem(AKEY, JSON.stringify(a)); } catch (e) { saveWarn && saveWarn(); } }
+/* Başqa vərəqdə yaradılan hesabları da gör */
+const syncAuth = () => { try { const a = JSON.parse(localStorage.getItem(AKEY)); if (a && Array.isArray(a.users) && a.users[0] && a.users[0].admin) { AUTH = a; PEOPLE = a.users; } } catch (e) {} };
+addEventListener('storage', e => { if (e.key === AKEY) syncAuth(); });
 const hex = b => [...new Uint8Array(b)].map(v => v.toString(16).padStart(2, '0')).join('');
 async function hashPw(pw, salt) {
   const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
@@ -958,10 +962,11 @@ function Login({ setLang, enter }) {
   const go = async ev => {
     ev.preventDefault(); if (busy) return; const login = f.login.trim().toLowerCase();
     if (!window.crypto || !crypto.subtle) return setErr('Bu brauzer parolu qorumağı dəstəkləmir. Səhifəni https ünvanından açın.');
-    setBusy(true);
+    setBusy(true); syncAuth();
     try {
       const adm = login === ADMIN.login, u = adm ? AUTH.users[0] : AUTH.users.find(q => q.login === login && q.hash), ref = adm ? ADMIN : u, h = await hashPw(f.pw, ref ? ref.salt : 'x');
-      if (!u || h !== ref.hash) return setErr('İstifadəçi adı və ya parol yanlışdır.');
+      if (!u) return setErr('Bu brauzerdə belə hesab yoxdur. İşçi hesabı hələlik yalnız yaradıldığı brauzerdə işləyir.');
+      if (h !== ref.hash && (f.pw === f.pw.trim() || await hashPw(f.pw.trim(), ref.salt) !== ref.hash)) return setErr('İstifadəçi adı və ya parol yanlışdır.');
       if (!u.active) return setErr('Bu hesab bloklanıb. Administratora müraciət edin.');
       saveAuth({ ...AUTH, session: u.id }); enter(u.id);
     } finally { setBusy(false); }
@@ -1073,7 +1078,7 @@ function App({ start, me, logout, setLang }) {
   const act = fn => { const d = JSON.parse(JSON.stringify(live.current)); fn(d); live.current = d; save(d); setDb(d); };
   const say = (t, bad) => setToast({ t, bad, k: Date.now() });
   const lg = (d, k, o, text, go) => { d.log.unshift({ ts: Date.now(), by: me, obj: o, k, text, go }); d.log = d.log.slice(0, 80); };
-  useEffect(() => { saveWarn = () => say('Brauzer yaddaşı doludur və ya bağlıdır: dəyişikliklər saxlanmaya bilər.', true); save(live.current); scrollTo(0, 0); const h = () => setPage(hashPage()); addEventListener('hashchange', h); return () => removeEventListener('hashchange', h); }, []);
+  useEffect(() => { saveWarn = () => say('Brauzer yaddaşı doludur və ya bağlıdır: dəyişikliklər saxlanmaya bilər.', true); save(live.current); scrollTo(0, 0); const h = () => setPage(hashPage()); const st = e => { if (e.key === KEY && e.newValue) { const d = load(); live.current = d; setDb(d); } if (e.key === AKEY) bump(n => n + 1); }; addEventListener('hashchange', h); addEventListener('storage', st); return () => { removeEventListener('hashchange', h); removeEventListener('storage', st); }; }, []);
   useEffect(() => { if (!toast) return; const i = setTimeout(() => setToast(null), 4200); return () => clearTimeout(i); }, [toast]);
   const go = (p, o) => { if (o) setUi(o); setPage(p); setMenu(false); setBell(false); location.hash = p; scrollTo(0, 0); };
   const unread = ch => (db.msgs[ch] || []).filter(m => m.by !== me && m.ts > (db.read[me + '|' + ch] || db.readBase)).length;
