@@ -1,0 +1,1159 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tikinti idarəetmə platforması</title>
+<meta name="claude:search" content="Tikinti şirkəti üçün vahid idarəetmə platforması: idarə paneli, tapşırıqlar, anbar, sorğular, komanda çatı və aylıq hesabat. Giriş ekranı, işçi hesabları, layihə üzrə icazələr və Azərbaycan, ingilis, rus dilləri var. İstifadəçi sorğu yaradır, anbar qalığını dəyişir, CSV ixrac edir. Tünd göy menyu, ağ fon, sarı vurğu. Construction ERP, site management dashboard.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11/dist/index.global.js"></script>
+<style type="text/tailwindcss">
+@theme { --font-sans: Inter, "Segoe UI", system-ui, sans-serif; }
+@layer base {
+  button:not(:disabled), select, [role=button] { cursor: pointer; }
+  :focus-visible { outline: 2px solid #b45309; outline-offset: 2px; }
+}
+@layer components {
+  .inp { @apply w-full min-h-11 rounded-md border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 sm:text-sm; }
+  .th { @apply px-3 py-2.5 text-left text-[13px] font-semibold text-slate-600 whitespace-nowrap; }
+  .td { @apply px-3 py-3 text-sm align-middle; }
+  .card { @apply rounded-lg border border-slate-200 bg-white; }
+}
+</style>
+<style>
+:root{color-scheme:light}
+body{margin:0;background:#F1F5F9;color:#0F172A;font-family:Inter,"Segoe UI",system-ui,sans-serif}
+.boot{padding:20vh 20px;text-align:center;font-size:17px}
+#print-head{display:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media print{
+  @page{size:A4;margin:12mm}
+  body{background:#fff}
+  .noprint{display:none!important}
+  #shell,#main{display:block!important;margin:0!important;padding:0!important;height:auto!important;overflow:visible!important}
+  #print-head{display:block}
+  .card{break-inside:avoid;border-color:#cbd5e1!important}
+  .print-grid{display:grid!important;grid-template-columns:1fr 1fr!important}
+  .print-wide{grid-column:1/-1!important}
+  .print-kpi{grid-template-columns:repeat(5,1fr)!important}.print-kpi>*{grid-column:auto!important;padding:8px!important}.print-kpi b{font-size:14px!important}
+  .recharts-wrapper,.recharts-surface{max-width:100%!important}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<div id="root"><div class="boot"><b>Tikinti idarəetmə platforması</b><br>Yüklənir…</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script>window.react = window.React</script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prop-types@15.8.1/prop-types.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/recharts@2.15.0/umd/Recharts.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide-react@0.460.0/dist/umd/lucide-react.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
+<script>
+{
+if (!window.React || !window.ReactDOM || !window.htm || !window.LucideReact || !window.Recharts) {
+  document.querySelector('.boot').textContent = 'Kitabxanalar yüklənmədi. İnternet bağlantısını yoxlayıb səhifəni yeniləyin.';
+  throw new Error('libs');
+}
+const { useState, useEffect, useRef } = React;
+/* ---------- Dillər: açar Azərbaycan mətnidir, sonra ingilis və rus ---------- */
+const DICT = {
+  "Baş mühəndis": ["Chief Engineer", "Главный инженер"],
+  "Təchizatçı": ["Supply Officer", "Снабженец"],
+  "Maliyyə / Mühasib": ["Finance / Accountant", "Финансы / Бухгалтер"],
+  "Təhlükəsizlik mütəxəssisi": ["Safety Officer", "Специалист по безопасности"],
+  "Müşahidəçi": ["Observer", "Наблюдатель"],
+  "Panelə baxmaq": ["View dashboard", "Просмотр панели"],
+  "Məbləğ və qiymətləri görmək": ["See amounts and prices", "Видеть суммы и цены"],
+  "Tapşırıqlara baxmaq": ["View tasks", "Просмотр задач"],
+  "Statusu dəyişmək": ["Change status", "Менять статус"],
+  "Tapşırıq yaratmaq": ["Create tasks", "Создавать задачи"],
+  "Tapşırığı redaktə etmək": ["Edit tasks", "Изменять задачи"],
+  "Tapşırığı silmək": ["Delete tasks", "Удалять задачи"],
+  "Anbara baxmaq": ["View warehouse", "Просмотр склада"],
+  "Mədaxil etmək": ["Receive stock", "Оформлять приход"],
+  "Məxaric etmək": ["Issue stock", "Оформлять расход"],
+  "Yeni material əlavə etmək": ["Add materials", "Добавлять материалы"],
+  "Sorğulara baxmaq": ["View requests", "Просмотр заявок"],
+  "Sorğu yaratmaq": ["Create requests", "Создавать заявки"],
+  "Rəy yazmaq": ["Comment", "Комментировать"],
+  "İş sorğusunu təsdiqləmək": ["Approve work requests", "Согласовывать рабочие заявки"],
+  "Maliyyə sorğusunu təsdiqləmək": ["Approve finance requests", "Согласовывать финансовые заявки"],
+  "İcraya götürmək və bağlamaq": ["Start and close", "Брать в работу и закрывать"],
+  "Kanalları oxumaq": ["Read channels", "Читать каналы"],
+  "Mesaj və fayl göndərmək": ["Send messages and files", "Отправлять сообщения и файлы"],
+  "Şəxsi mesajlaşma": ["Direct messaging", "Личная переписка"],
+  "Hesabata baxmaq": ["View reports", "Просмотр отчётов"],
+  "CSV və PDF çıxarmaq": ["Export CSV and PDF", "Экспорт CSV и PDF"],
+  "İcazələr": ["Permissions", "Права"],
+  "Yalnız özünə aid tapşırıq və sorğuları görsün": ["Sees only their own tasks and requests", "Видит только свои задачи и заявки"],
+  "Rol seçəndə hazır icazələr yazılır. Aşağıda hər birini ayrıca dəyişə bilərsiniz.": ["Choosing a role fills in its permissions. You can change each one below.", "При выборе роли подставляются её права. Ниже можно изменить каждое."],
+  "Rolun icazələrini bərpa et": ["Reset to role permissions", "Вернуть права роли"],
+  "Fərdi icazələr": ["Custom permissions", "Индивидуальные права"],
+  "Yalnız öz işləri": ["Own work only", "Только свои"],
+  "Ən azı bir icazə seçin.": ["Choose at least one permission.", "Выберите хотя бы одно право."],
+  "Rolların təsnifatı": ["Role classification", "Классификация ролей"],
+  "Yeni istifadəçiyə rol seçəndə bu icazələr verilir. İstifadəçi idarəetməsi yalnız administratordadır.": ["These permissions are given when you choose a role for a new user. Only the administrator manages users.", "Эти права выдаются при выборе роли новому пользователю. Пользователями управляет только администратор."],
+  "Yoxdur": ["None", "Нет"],
+  "Baxış": ["View", "Просмотр"],
+  "Qismən": ["Partial", "Частично"],
+  "Tam": ["Full", "Полный"],
+  "Sorğu": ["Requests", "Заявки"],
+  "Çat": ["Chat", "Чат"],
+  "Hesabat": ["Report", "Отчёт"],
+  "Panel": ["Dashboard", "Панель"],
+  "Bu əməliyyat üçün icazəniz yoxdur.": ["You do not have permission for this action.", "У вас нет прав на это действие."],
+  "Hesabınıza hələ heç bir bölmə açılmayıb. Administratora müraciət edin.": ["No section is open for your account yet. Contact the administrator.", "Для вашего аккаунта пока не открыт ни один раздел. Обратитесь к администратору."],
+  "Bu kanalda yazmaq icazəniz yoxdur.": ["You do not have permission to write here.", "У вас нет прав писать здесь."],
+  "Administratorun parolu saytın kodunda təyin olunub və buradan dəyişmir.": ["The administrator password is set in the site's code and cannot be changed here.", "Пароль администратора задан в коде сайта и здесь не меняется."],
+  "İşçi hesabları hələlik yalnız bu brauzerdə saxlanır. İşçinin öz cihazından girməsi üçün server lazımdır.": ["Staff accounts are stored only in this browser for now. A server is needed for staff to log in from their own devices.", "Аккаунты сотрудников пока хранятся только в этом браузере. Для входа с их устройств нужен сервер."],
+  "Parolu göstər": ["Show password", "Показать пароль"],
+  "Parolu gizlət": ["Hide password", "Скрыть пароль"],
+  "Administrator görünüşü": ["Administrator view", "Вид администратора"],
+  "İdarə paneli": ["Dashboard", "Панель управления"],
+  "Tapşırıqlar": ["Tasks", "Задачи"],
+  "Anbar": ["Warehouse", "Склад"],
+  "Sorğular": ["Requests", "Заявки"],
+  "Canlı çat": ["Live chat", "Чат"],
+  "Aylıq hesabat": ["Monthly report", "Отчёт за месяц"],
+  "Tənzimləmələr": ["Settings", "Настройки"],
+  "Tikinti": ["Construction", "Строительная"],
+  "platforması": ["platform", "платформа"],
+  "Tikinti idarəetmə platforması": ["Construction management platform", "Платформа управления строительством"],
+  "Demo məlumat. Dəyişikliklər bu brauzerdə saxlanır.": ["Demo data. Changes are saved in this browser.", "Демо-данные. Изменения хранятся в этом браузере."],
+  "Demo məlumatı bərpa et": ["Restore demo data", "Восстановить демо-данные"],
+  "Etdiyiniz bütün dəyişikliklər silinəcək və ilkin nümunə məlumat qayıdacaq. Hesablar qalacaq.": ["All your changes will be deleted and the original sample data will return. Accounts stay.", "Все изменения будут удалены, вернутся исходные демо-данные. Учётные записи останутся."],
+  "Bərpa et": ["Restore", "Восстановить"],
+  "Əsas menyu": ["Main menu", "Главное меню"],
+  "Menyunu aç": ["Open menu", "Открыть меню"],
+  "Aktiv obyekt": ["Active site", "Активный объект"],
+  "Bütün Obyektlər": ["All sites", "Все объекты"],
+  "Bütün obyektlər": ["All sites", "Все объекты"],
+  "bütün obyektlər": ["all sites", "все объекты"],
+  "Rol": ["Role", "Роль"],
+  "Bildirişlər": ["Notifications", "Уведомления"],
+  "Oxunmuş et": ["Mark as read", "Прочитано"],
+  "Bildiriş yoxdur.": ["No notifications.", "Уведомлений нет."],
+  "Yeni sorğu": ["New request", "Новая заявка"],
+  "Aktiv layihələr": ["Active projects", "Активные проекты"],
+  "Gözləyən sorğular": ["Pending requests", "Ожидающие заявки"],
+  "Kritik anbar": ["Critical stock", "Критические остатки"],
+  "Limitdən aşağı material": ["Materials below limit", "Материалы ниже лимита"],
+  "Hamısı limitdən yuxarı": ["All above limit", "Всё выше лимита"],
+  "Təcili sorğular": ["Urgent requests", "Срочные заявки"],
+  "Hamısı": ["All", "Все"],
+  "Təcili sorğu yoxdur.": ["No urgent requests.", "Срочных заявок нет."],
+  "Kritik materiallar": ["Critical materials", "Критические материалы"],
+  "Anbara keç": ["Go to warehouse", "На склад"],
+  "Qalıq": ["Stock", "Остаток"],
+  "limit": ["limit", "лимит"],
+  "Kritik qalıq yoxdur.": ["No critical stock.", "Критических остатков нет."],
+  "Son fəaliyyətlər": ["Recent activity", "Последние действия"],
+  "Bu obyekt üzrə fəaliyyət yoxdur.": ["No activity for this site.", "По этому объекту действий нет."],
+  "təhvil": ["handover", "сдача"],
+  "Üzlük və daxili işlər": ["Facade and interior works", "Облицовка и внутренние работы"],
+  "Monolit karkas": ["Concrete frame", "Монолитный каркас"],
+  "Döşəmə və mühəndis xətləri": ["Flooring and utilities", "Полы и инженерные сети"],
+  "Siyahılar və tapşırıqlar": ["Lists and tasks", "Списки и задачи"],
+  "Statusu dəyişmək üçün üzərinə klikləyin. Vaxtı keçən iş avtomatik “Gecikir” olur.": ["Click a status to change it. Overdue work is marked “Overdue” automatically.", "Нажмите на статус, чтобы изменить его. Просроченная работа отмечается автоматически."],
+  "Yeni tapşırıq": ["New task", "Новая задача"],
+  "Tapşırıq, məsul şəxs və ya kateqoriya axtar": ["Search task, person or category", "Поиск задачи, лица или категории"],
+  "Bu filtrə uyğun tapşırıq yoxdur.": ["No tasks match this filter.", "Нет задач по этому фильтру."],
+  "İşin adı": ["Task", "Работа"],
+  "Obyekt": ["Site", "Объект"],
+  "Kateqoriya": ["Category", "Категория"],
+  "Məsul şəxs": ["Responsible", "Ответственный"],
+  "Son tarix": ["Due date", "Срок"],
+  "son tarix": ["due", "срок"],
+  "Prioritet": ["Priority", "Приоритет"],
+  "Status": ["Status", "Статус"],
+  "Statusu dəyiş": ["Change status", "Изменить статус"],
+  "Redaktə et": ["Edit", "Изменить"],
+  "Sil": ["Delete", "Удалить"],
+  "Tapşırığı sil": ["Delete task", "Удалить задачу"],
+  "Planlaşdırılır": ["Planned", "Планируется"],
+  "Davam edir": ["In progress", "В работе"],
+  "Tamamlanıb": ["Completed", "Завершено"],
+  "Gecikir": ["Overdue", "Просрочено"],
+  "Təcili": ["Urgent", "Срочно"],
+  "Yüksək": ["High", "Высокий"],
+  "Normal": ["Normal", "Обычный"],
+  "Beton işləri": ["Concrete works", "Бетонные работы"],
+  "Armatur": ["Rebar", "Арматура"],
+  "Hörgü": ["Masonry", "Кладка"],
+  "Elektrik": ["Electrical", "Электрика"],
+  "Santexnika": ["Plumbing", "Сантехника"],
+  "Fasad": ["Facade", "Фасад"],
+  "Boya və bəzək": ["Painting and finishing", "Покраска и отделка"],
+  "Təhlükəsizlik": ["Safety", "Безопасность"],
+  "Sənədləşmə": ["Documentation", "Документация"],
+  "Anbar idarəetməsi": ["Warehouse management", "Управление складом"],
+  "Yeni material": ["New material", "Новый материал"],
+  "Mədaxil / Məxaric": ["Stock in / out", "Приход / Расход"],
+  "Mədaxil": ["Stock in", "Приход"],
+  "Məxaric": ["Stock out", "Расход"],
+  "Material adı və ya kodu axtar": ["Search material name or code", "Поиск по названию или коду"],
+  "Bütün kateqoriyalar": ["All categories", "Все категории"],
+  "Yalnız kritik": ["Critical only", "Только критические"],
+  "Uyğun material tapılmadı.": ["No matching materials.", "Материалы не найдены."],
+  "Kod": ["Code", "Код"],
+  "Material": ["Material", "Материал"],
+  "Min. limit": ["Min. limit", "Мин. лимит"],
+  "Vahid qiyməti": ["Unit price", "Цена за единицу"],
+  "Azalıb": ["Low", "Снижено"],
+  "Kritik": ["Critical", "Критично"],
+  "Kritik: qalıq limitə bərabər və ya ondan azdır. Azalıb: qalıq limitin 1,5 mislindən çox deyil.": ["Critical: stock is at or below the limit. Low: stock is no more than 1.5 times the limit.", "Критично: остаток не выше лимита. Снижено: остаток не более 1,5 лимита."],
+  "Əməliyyat tarixçəsi": ["Movement history", "История операций"],
+  "Əməliyyat növü": ["Movement type", "Тип операции"],
+  "Bütün əməliyyatlar": ["All movements", "Все операции"],
+  "Əməliyyat yoxdur.": ["No movements.", "Операций нет."],
+  "Tarix": ["Date", "Дата"],
+  "Növ": ["Type", "Тип"],
+  "Material və miqdar": ["Material and quantity", "Материал и количество"],
+  "Obyekt və məsul şəxs": ["Site and person", "Объект и ответственный"],
+  "Mərkəzi anbar": ["Central warehouse", "Центральный склад"],
+  "Bağlayıcılar": ["Binders", "Вяжущие"],
+  "Metal": ["Metal", "Металл"],
+  "Hörgü materialı": ["Masonry materials", "Кладочные материалы"],
+  "İnert material": ["Aggregates", "Инертные материалы"],
+  "Boru və fitinq": ["Pipes and fittings", "Трубы и фитинги"],
+  "Boya": ["Paint", "Краска"],
+  "İzolyasiya": ["Insulation", "Изоляция"],
+  "ton": ["t", "т"],
+  "ədəd": ["pcs", "шт."],
+  "kisə": ["bags", "меш."],
+  "metr": ["m", "м"],
+  "litr": ["l", "л"],
+  "m³": ["m³", "м³"],
+  "m²": ["m²", "м²"],
+  "Material, texnika, işçi qüvvəsi, nasazlıq və maliyyə tələbləri": ["Material, equipment, labour, fault and finance requests", "Заявки на материалы, технику, рабочих, неисправности и финансы"],
+  "Kanban": ["Board", "Канбан"],
+  "Cədvəl": ["Table", "Таблица"],
+  "Yeni sorğu yarat": ["Create request", "Создать заявку"],
+  "Sorğu nömrəsi və ya başlıq axtar": ["Search request number or title", "Поиск по номеру или названию"],
+  "Sorğu növü": ["Request type", "Тип заявки"],
+  "Bütün növlər": ["All types", "Все типы"],
+  "Sorğu yoxdur": ["No requests", "Заявок нет"],
+  "Bu filtrə uyğun sorğu yoxdur.": ["No requests match this filter.", "Нет заявок по этому фильтру."],
+  "Nömrə": ["Number", "Номер"],
+  "Başlıq": ["Title", "Название"],
+  "Obyekt və növ": ["Site and type", "Объект и тип"],
+  "Material tələbi": ["Material request", "Заявка на материал"],
+  "Texnika sifarişi": ["Equipment order", "Заказ техники"],
+  "İşçi qüvvəsi": ["Labour", "Рабочая сила"],
+  "Təhlükəsizlik/Nasazlıq": ["Safety/Fault", "Безопасность/Неисправность"],
+  "Maliyyə təsdiqi": ["Finance approval", "Финансовое согласование"],
+  "Gözləyir": ["Pending", "Ожидает"],
+  "Təsdiqlənib": ["Approved", "Согласовано"],
+  "İcrada": ["In progress", "Исполняется"],
+  "Bağlanıb": ["Closed", "Закрыто"],
+  "İmtina edilib": ["Rejected", "Отклонено"],
+  "Təsdiqlə": ["Approve", "Согласовать"],
+  "İmtina et": ["Reject", "Отклонить"],
+  "İcraya götür": ["Start", "Взять в работу"],
+  "Bağla": ["Close", "Закрыть"],
+  "Yenidən aç": ["Reopen", "Открыть снова"],
+  "Kanal axtar": ["Search channels", "Поиск каналов"],
+  "Kanallar": ["Channels", "Каналы"],
+  "Şəxsi mesajlar": ["Direct messages", "Личные сообщения"],
+  "Bütün komanda": ["Whole team", "Вся команда"],
+  "Anbar və təchizat": ["Warehouse and supply", "Склад и снабжение"],
+  "Əməyin təhlükəsizliyi": ["Occupational safety", "Охрана труда"],
+  "Kanallara qayıt": ["Back to channels", "К каналам"],
+  "Mesajlarda axtar": ["Search messages", "Поиск в сообщениях"],
+  "Uyğun mesaj tapılmadı.": ["No matching messages.", "Сообщения не найдены."],
+  "Hələ mesaj yoxdur. İlk mesajı siz yazın.": ["No messages yet. Write the first one.", "Сообщений пока нет. Напишите первым."],
+  "yazır…": ["is typing…", "печатает…"],
+  "Fayl əlavə et": ["Attach file", "Прикрепить файл"],
+  "Sorğu və ya material istinadı": ["Link a request or material", "Ссылка на заявку или материал"],
+  "Mesaj": ["Message", "Сообщение"],
+  "Mesaj yazın": ["Write a message", "Напишите сообщение"],
+  "Göndər": ["Send", "Отправить"],
+  "Layihə Rəhbəri": ["Project Manager", "Руководитель проекта"],
+  "Anbardar": ["Storekeeper", "Кладовщик"],
+  "Sahə Mühəndisi": ["Site Engineer", "Инженер участка"],
+  "Maliyyə": ["Finance", "Финансы"],
+  "İşçi": ["Worker", "Сотрудник"],
+  "Prorab": ["Foreman", "Прораб"],
+  "Təhlükəsizlik üzrə mütəxəssis": ["Safety specialist", "Специалист по безопасности"],
+  "Təchizat üzrə menecer": ["Supply manager", "Менеджер по снабжению"],
+  "Administrator": ["Administrator", "Администратор"],
+  "CSV ixrac et": ["Export CSV", "Экспорт CSV"],
+  "Çap et / PDF": ["Print / PDF", "Печать / PDF"],
+  "Çap / PDF": ["Print / PDF", "Печать / PDF"],
+  "Ay": ["Month", "Месяц"],
+  "İl": ["Year", "Год"],
+  "Planlaşdırılan büdcə": ["Planned budget", "Плановый бюджет"],
+  "Faktiki xərc": ["Actual cost", "Фактические расходы"],
+  "Qənaət": ["Savings", "Экономия"],
+  "Artıq xərc": ["Overspend", "Перерасход"],
+  "Bağlanan sorğular": ["Closed requests", "Закрытые заявки"],
+  "Material sərfiyyatı": ["Material used", "Расход материалов"],
+  "Obyektlər üzrə plan və faktiki xərc, ₼": ["Plan vs actual by site, ₼", "План и факт по объектам, ₼"],
+  "Aylar üzrə plan və faktiki xərc, ₼": ["Plan vs actual by month, ₼", "План и факт по месяцам, ₼"],
+  "Xərclərin bölgüsü": ["Cost breakdown", "Структура расходов"],
+  "Sorğuların sayı və icrası": ["Requests created and closed", "Количество и исполнение заявок"],
+  "Yekun xülasə": ["Summary", "Итоговая сводка"],
+  "Büdcə": ["Budget", "Бюджет"],
+  "Xərc": ["Cost", "Расход"],
+  "Fərq": ["Difference", "Разница"],
+  "Tamamlanma": ["Completion", "Готовность"],
+  "Qeyd": ["Note", "Примечание"],
+  "Yekun": ["Total", "Итого"],
+  "Plan": ["Plan", "План"],
+  "Faktiki": ["Actual", "Факт"],
+  "Yaradılan": ["Created", "Создано"],
+  "Bağlanan": ["Closed", "Закрыто"],
+  "Əmək haqqı": ["Wages", "Зарплата"],
+  "Texnika icarəsi": ["Equipment rental", "Аренда техники"],
+  "Logistika": ["Logistics", "Логистика"],
+  "Digər": ["Other", "Прочее"],
+  "Obyektə buraxılan material həmin ayın xərcinə avtomatik əlavə olunur. İlkin rəqəmlər nümunədir.": ["Material issued to a site is added to that month's cost automatically. Starting figures are samples.", "Выданный на объект материал автоматически добавляется к расходам месяца. Исходные цифры — пример."],
+  "Hazırladı": ["Prepared by", "Подготовил(а)"],
+  "Hörgü işləri tamamlandı": ["Masonry completed", "Кладка завершена"],
+  "5-ci mərtəbə karkası bitdi": ["5th floor frame finished", "Каркас 5-го этажа готов"],
+  "Dam örtüyü quraşdırıldı": ["Roofing installed", "Кровля смонтирована"],
+  "Fasad materialı bahalaşdı": ["Facade material got more expensive", "Фасадный материал подорожал"],
+  "Armatur qiyməti plandan yüksək oldu": ["Rebar price was above plan", "Цена арматуры выше плана"],
+  "Plan daxilində": ["Within plan", "В пределах плана"],
+  "Ay davam edir": ["Month in progress", "Месяц продолжается"],
+  "Yaradılan sorğu": ["Requests created", "Создано заявок"],
+  "Bağlanan sorğu": ["Requests closed", "Закрыто заявок"],
+  "Tamamlanma %": ["Completion %", "Готовность %"],
+  "Yanvar": ["January", "Январь"],
+  "Fevral": ["February", "Февраль"],
+  "Mart": ["March", "Март"],
+  "Aprel": ["April", "Апрель"],
+  "May": ["May", "Май"],
+  "İyun": ["June", "Июнь"],
+  "İyul": ["July", "Июль"],
+  "Avqust": ["August", "Август"],
+  "Sentyabr": ["September", "Сентябрь"],
+  "Oktyabr": ["October", "Октябрь"],
+  "Noyabr": ["November", "Ноябрь"],
+  "Dekabr": ["December", "Декабрь"],
+  "Ləğv et": ["Cancel", "Отмена"],
+  "Aydındır": ["OK", "Понятно"],
+  "Yadda saxla": ["Save", "Сохранить"],
+  "Əlavə et": ["Add", "Добавить"],
+  "Tapşırığı redaktə et": ["Edit task", "Изменить задачу"],
+  "İşin adını yazın.": ["Enter the task name.", "Введите название работы."],
+  "Tarix seçin.": ["Choose a date.", "Выберите дату."],
+  "Materialın adını yazın.": ["Enter the material name.", "Введите название материала."],
+  "Düzgün miqdar yazın.": ["Enter a valid quantity.", "Введите верное количество."],
+  "Düzgün limit yazın.": ["Enter a valid limit.", "Введите верный лимит."],
+  "Düzgün qiymət yazın.": ["Enter a valid price.", "Введите верную цену."],
+  "Materialın adı": ["Material name", "Название материала"],
+  "Ölçü vahidi": ["Unit", "Единица измерения"],
+  "İlkin qalıq": ["Opening stock", "Начальный остаток"],
+  "Minimum limit": ["Minimum limit", "Минимальный лимит"],
+  "Vahid qiyməti, ₼": ["Unit price, ₼", "Цена за единицу, ₼"],
+  "Sıfırdan böyük miqdar yazın.": ["Enter a quantity above zero.", "Введите количество больше нуля."],
+  "Obyektə burax": ["Issue to site", "Выдать на объект"],
+  "Anbara qəbul et": ["Receive into stock", "Принять на склад"],
+  "sorğusu üzrə buraxılış. Yadda saxlananda sorğu “İcrada” olacaq.": [": issuing for this request. Saving moves it to “In progress”.", ": выдача по заявке. После сохранения она перейдёт в статус «Исполняется»."],
+  "Qaimə nömrəsi və ya qeyd": ["Invoice number or note", "Номер накладной или примечание"],
+  "Başlıq yazın.": ["Enter a title.", "Введите название."],
+  "Sorğunu göndər": ["Submit request", "Отправить заявку"],
+  "İstənilən tarix": ["Needed by", "Нужно к дате"],
+  "Anbarda bu qədər yoxdur, əvvəlcə mədaxil lazım olacaq.": ["Not enough in stock. A delivery will be needed first.", "На складе столько нет, сначала потребуется приход."],
+  "Təsvir": ["Description", "Описание"],
+  "Anbardan burax": ["Issue from stock", "Выдать со склада"],
+  "Yaradan": ["Created by", "Создал(а)"],
+  "Yaradılıb": ["Created", "Создано"],
+  "Tələb olunan": ["Requested", "Требуется"],
+  "Anbarda": ["In stock", "На складе"],
+  "Rəylər və tarixçə": ["Comments and history", "Комментарии и история"],
+  "Hələ rəy yoxdur.": ["No comments yet.", "Комментариев пока нет."],
+  "Rəy": ["Comment", "Комментарий"],
+  "Rəy yazın": ["Write a comment", "Напишите комментарий"],
+  "Tapşırıq yadda saxlandı.": ["Task saved.", "Задача сохранена."],
+  "Tapşırıq silindi.": ["Task deleted.", "Задача удалена."],
+  "Material əlavə olundu.": ["Material added.", "Материал добавлен."],
+  "Demo məlumat bərpa olundu.": ["Demo data restored.", "Демо-данные восстановлены."],
+  "Bu onlayn görünüşdə brauzer çapı bloklanır. Platformanın HTML faylını brauzerdə açın: orada bu düymə çap pəncərəsini açır və “PDF kimi saxla” seçimi olur.": ["Printing is blocked in this preview. Open the platform's HTML file or website in a browser: the button opens the print window there, with a “Save as PDF” option.", "В этом просмотре печать заблокирована. Откройте HTML-файл или сайт в браузере: там кнопка открывает окно печати с вариантом «Сохранить как PDF»."],
+  "Bu görünüşdə fayl yükləmək mümkün deyil. HTML faylını brauzerdə açın.": ["Downloads are not available in this view. Open the HTML file in a browser.", "Загрузка здесь недоступна. Откройте HTML-файл в браузере."],
+  "Fayl yüklənmədi.": ["The file was not downloaded.", "Файл не загружен."],
+  "Brauzer yaddaşı doludur və ya bağlıdır: dəyişikliklər saxlanmaya bilər.": ["Browser storage is full or off: changes may not be saved.", "Память браузера заполнена или отключена: изменения могут не сохраниться."],
+  "Layihə Rəhbəri və ya Sahə Mühəndisi": ["Project Manager or Site Engineer", "Руководитель проекта или Инженер участка"],
+  "Anbardar və ya Layihə Rəhbəri": ["Storekeeper or Project Manager", "Кладовщик или Руководитель проекта"],
+  "Maliyyə və ya Layihə Rəhbəri": ["Finance or Project Manager", "Финансы или Руководитель проекта"],
+  "Sahə Mühəndisi və ya Layihə Rəhbəri": ["Site Engineer or Project Manager", "Инженер участка или Руководитель проекта"],
+  "Dil": ["Language", "Язык"],
+  "Platformanın dili": ["Platform language", "Язык платформы"],
+  "Menyu, düymə və statuslar seçdiyiniz dildə görünür. İşçilərin yazdığı mətnlər yazıldığı dildə qalır.": ["Menus, buttons and statuses appear in the language you choose. Text written by staff stays in its original language.", "Меню, кнопки и статусы отображаются на выбранном языке. Тексты сотрудников остаются на языке оригинала."],
+  "Hesabım": ["My account", "Мой аккаунт"],
+  "İstifadəçilər": ["Users", "Пользователи"],
+  "Hesablar və layihə icazələri": ["Accounts and project access", "Учётные записи и доступ к проектам"],
+  "Yeni istifadəçi": ["New user", "Новый пользователь"],
+  "İstifadəçini redaktə et": ["Edit user", "Изменить пользователя"],
+  "Ad və soyad": ["Full name", "Имя и фамилия"],
+  "Vəzifə": ["Job title", "Должность"],
+  "İcazə rolu": ["Access role", "Роль доступа"],
+  "İstifadəçi adı": ["Username", "Имя пользователя"],
+  "Parol": ["Password", "Пароль"],
+  "Yeni parol": ["New password", "Новый пароль"],
+  "Hazırkı parol": ["Current password", "Текущий пароль"],
+  "Parolu təkrar yazın": ["Repeat password", "Повторите пароль"],
+  "Parol yarat": ["Generate", "Создать"],
+  "Parolu dəyiş": ["Change password", "Сменить пароль"],
+  "Boş saxlasanız, parol dəyişmir.": ["Leave empty to keep the current password.", "Оставьте пустым, чтобы не менять пароль."],
+  "Ən azı 8 simvol.": ["At least 8 characters.", "Не менее 8 символов."],
+  "Girə biləcəyi layihələr": ["Projects this person can open", "Доступные проекты"],
+  "Ən azı bir layihə seçin.": ["Choose at least one project.", "Выберите хотя бы один проект."],
+  "Ad və soyadı yazın.": ["Enter the full name.", "Введите имя и фамилию."],
+  "Ən azı 3 simvol: latın hərfləri, rəqəm, nöqtə, defis.": ["At least 3 characters: Latin letters, digits, dot, hyphen.", "Не менее 3 символов: латиница, цифры, точка, дефис."],
+  "Bu istifadəçi adı artıq var.": ["This username is already taken.", "Это имя пользователя уже занято."],
+  "Parol ən azı 8 simvol olmalıdır.": ["The password must have at least 8 characters.", "Пароль должен быть не короче 8 символов."],
+  "Parollar eyni deyil.": ["The passwords do not match.", "Пароли не совпадают."],
+  "Hesab aktivdir": ["Account is active", "Аккаунт активен"],
+  "Aktiv": ["Active", "Активен"],
+  "Bloklanıb": ["Blocked", "Заблокирован"],
+  "Hesab verilməyib": ["No login yet", "Доступ не выдан"],
+  "Hesab ver": ["Give login", "Выдать доступ"],
+  "Bütün layihələr": ["All projects", "Все проекты"],
+  "Giriş məlumatı": ["Login details", "Данные для входа"],
+  "Bu parol yalnız indi görünür. Kopyalayıb işçiyə göndərin.": ["This password is shown only now. Copy it and send it to the employee.", "Пароль показывается только сейчас. Скопируйте и отправьте его сотруднику."],
+  "Kopyala": ["Copy", "Копировать"],
+  "Kopyalandı.": ["Copied.", "Скопировано."],
+  "Kopyalamaq alınmadı. Mətni seçib özünüz kopyalayın.": ["Could not copy. Select the text and copy it yourself.", "Не удалось скопировать. Выделите и скопируйте текст вручную."],
+  "Çıxış": ["Log out", "Выйти"],
+  "Daxil ol": ["Log in", "Войти"],
+  "Platformaya giriş": ["Log in to the platform", "Вход в платформу"],
+  "Hesabınızı administrator verir.": ["Your account is issued by the administrator.", "Учётную запись выдаёт администратор."],
+  "Administrator hesabını yaradın": ["Create the administrator account", "Создайте аккаунт администратора"],
+  "Bu hesab işçilərə giriş verir və layihə icazələrini idarə edir.": ["This account gives staff access and controls which projects they can open.", "Этот аккаунт выдаёт доступ сотрудникам и управляет доступом к проектам."],
+  "Hesabı yarat": ["Create account", "Создать аккаунт"],
+  "Demoya hesabsız bax": ["View demo without an account", "Посмотреть демо без аккаунта"],
+  "İstifadəçi adı və ya parol yanlışdır.": ["Wrong username or password.", "Неверное имя пользователя или пароль."],
+  "Bu hesab bloklanıb. Administratora müraciət edin.": ["This account is blocked. Contact the administrator.", "Аккаунт заблокирован. Обратитесь к администратору."],
+  "Hazırkı parol yanlışdır.": ["The current password is wrong.", "Текущий пароль неверен."],
+  "Parol dəyişdirildi.": ["Password changed.", "Пароль изменён."],
+  "İstifadəçi yadda saxlandı.": ["User saved.", "Пользователь сохранён."],
+  "Bu versiyada hesablar yalnız bu brauzerdə saxlanır və sınaq üçündür. Başqa cihazdan giriş üçün server lazımdır.": ["In this version accounts are stored only in this browser and are for testing. Logging in from other devices needs a server.", "В этой версии аккаунты хранятся только в этом браузере и предназначены для проверки. Для входа с других устройств нужен сервер."],
+  "Bu brauzer parolu qorumağı dəstəkləmir. Səhifəni https ünvanından açın.": ["This browser cannot protect passwords here. Open the page over https.", "Браузер не может защитить пароль. Откройте страницу по https."],
+  "Demo rejimi": ["Demo mode", "Демо-режим"],
+  "Demo rejimində hesab yoxdur. Çıxış edib administrator hesabı yaradın.": ["Demo mode has no account. Log out and create an administrator account.", "В демо-режиме нет аккаунта. Выйдите и создайте аккаунт администратора."],
+  "Hesab menyusu": ["Account menu", "Меню аккаунта"],
+  "Rol kimi bax": ["View as role", "Смотреть как роль"],
+  "Bu layihəyə icazəniz yoxdur.": ["You do not have access to this project.", "У вас нет доступа к этому проекту."],
+  "Administrator bütün layihələri görür.": ["The administrator sees every project.", "Администратор видит все проекты."],
+  "Yüklənir…": ["Loading…", "Загрузка…"]
+};
+/* İçində dəyişən olan cümlələr */
+const PATS = [
+  [/^Növbəti addım: (.+)\. Lazım olan icazə: (.+)\.$/, "Next step: $1. Permission needed: $2.", "Следующий шаг: $1. Нужное право: $2."],
+  [/^(\d+) \/ (\d+) icazə$/, "$1 of $2 permissions", "Прав: $1 из $2"],
+  [/^(\S+) xərci$/, "$1 cost", "Расходы: $1"],
+  [/^Büdcənin (.+)-i$/, "$1 of budget", "$1 бюджета"],
+  [/^Xərcin (.+)-i$/, "$1 of cost", "$1 расходов"],
+  [/^Orta icra (.+)$/, "Average progress $1", "Средняя готовность $1"],
+  [/^(\d+) təcili$/, "$1 urgent", "Срочных: $1"],
+  [/^(\d+) yaradılıb$/, "$1 created", "Создано: $1"],
+  [/^(.+) istifadə olunub$/, "$1 used", "Использовано $1"],
+  [/^Bu gün, (.+)$/, "Today, $1", "Сегодня, $1"],
+  [/^Dünən, (.+)$/, "Yesterday, $1", "Вчера, $1"],
+  [/^(.+), onlayn$/, "$1, online", "$1, в сети"],
+  [/^(.+), oflayn$/, "$1, offline", "$1, не в сети"],
+  [/^(.+) \((.+)\) kimi yazırsınız\. Demo: komandanın cavabları avtomatikdir\.$/, "Writing as $1 ($2). Demo: replies from the team are automatic.", "Вы пишете как $1 ($2). Демо: ответы команды автоматические."],
+  [/^(.+) material, ümumi dəyəri (.+)\. Qalıq mərkəzi anbar üzrədir\.$/, "$1 materials worth $2. Stock is for the central warehouse.", "Материалов: $1, общая стоимость $2. Остатки по центральному складу."],
+  [/^(.+) sorğusunu yaratdı$/, "created request $1", "создал(а) заявку $1"],
+  [/^(.+) sorğusunun statusunu dəyişdi: (.+)$/, "changed the status of $1: $2", "изменил(а) статус $1: $2"],
+  [/^(.+): ([\d,−\u00a0]+) (\S+) obyektə buraxdı$/, "$1: issued $2 $3 to site", "$1: выдано на объект $2 $3"],
+  [/^(.+): ([\d,−\u00a0]+) (\S+) qəbul etdi$/, "$1: received $2 $3", "$1: принято $2 $3"],
+  [/^(.+) materialını əlavə etdi$/, "added material $1", "добавил(а) материал $1"],
+  [/^(.+) tapşırığını əlavə etdi$/, "added task $1", "добавил(а) задачу $1"],
+  [/^(.+) tapşırığını sildi$/, "deleted task $1", "удалил(а) задачу $1"],
+  [/^(“.+”): (Planlaşdırılır|Davam edir|Tamamlanıb|Gecikir)$/, "$1: $2", "$1: $2"],
+  [/^Lift şaxtasının ölçülməsini tamamladı$/, "completed the lift shaft survey", "завершил(а) замер шахты лифта"],
+  [/^Təcili sorğu: (.+)$/, "Urgent request: $1", "Срочная заявка: $1"],
+  [/^Kritik qalıq: (.+)$/, "Critical stock: $1", "Критический остаток: $1"],
+  [/^(.+) (\S+), limit (.+)$/, "$1 $2, limit $3", "$1 $2, лимит $3"],
+  [/^Bildirişlər, (\d+) yeni$/, "Notifications, $1 new", "Уведомления, новых: $1"],
+  [/^(\S+) yaradıldı\.$/, "$1 created.", "$1: создана."],
+  [/^(SRQ-\d+): (.+)\.$/, "$1: $2.", "$1: $2."],
+  [/^(.+): yeni qalıq (.+) (\S+)\.$/, "$1: new stock $2 $3.", "$1: новый остаток $2 $3."],
+  [/^(\S+) tapılmadı\.$/, "$1 was not found.", "$1: не найдено."],
+  [/^Bu əməliyyat üçün rol lazımdır: (.+)\.$/, "This action needs the role: $1.", "Для этого действия нужна роль: $1."],
+  [/^“(.+)” statusundan birbaşa “(.+)” statusuna keçmək olmur\.$/, "Cannot go straight from “$1” to “$2”.", "Нельзя перейти сразу из «$1» в «$2»."],
+  [/^(“.+”) silinsin\? Bunu geri qaytarmaq olmur\.$/, "Delete $1? This cannot be undone.", "Удалить $1? Это нельзя отменить."],
+  [/^Status dəyişdi: (.+)\.$/, "Status changed: $1.", "Статус изменён: $1."],
+  [/^Anbardan ([\d,−\u00a0]+) (\S+) buraxıldı\.$/, "Issued $1 $2 from stock.", "Со склада выдано $1 $2."],
+  [/^Anbarda cəmi ([\d,−\u00a0]+) (\S+) var\.$/, "Only $1 $2 in stock.", "На складе только $1 $2."],
+  [/^Miqdar, (.+)$/, "Quantity, $1", "Количество, $1"],
+  [/^Əməliyyatdan sonra qalıq: ([\d,−\u00a0]+) (\S+)$/, "Stock afterwards: $1 $2", "Остаток после операции: $1 $2"],
+  [/^Hazırkı qalıq: ([\d,−\u00a0]+) (\S+)$/, "Current stock: $1 $2", "Текущий остаток: $1 $2"],
+  [/^Növbəti addım \((.+)\): (.+)\.$/, "Next step ($1): $2.", "Следующий шаг ($1): $2."],
+  [/^(.+) \(buraxılıb\)$/, "$1 (issued)", "$1 (выдано)"],
+  [/^(.+) \(([\d,−\u00a0]+) (\S+)\)$/, "$1 ($2 $3)", "$1 ($2 $3)"],
+  [/^Statusu dəyiş: (.+)$/, "Change status: $1", "Изменить статус: $1"],
+  [/^Mədaxil \/ Məxaric: (.+)$/, "Stock in / out: $1", "Приход / Расход: $1"],
+  [/^(.+): (\d+)% tamamlanıb$/, "$1: $2% complete", "$1: готово $2%"],
+  [/^(\S+) (20\d\d) üçün məlumat yoxdur\. .+$/, "No data for $1 $2. Demo data covers October to December 2026.", "Нет данных за $1 $2. Демо-данные охватывают октябрь–декабрь 2026 года."],
+  [/^Aylıq hesabat: (.+)$/, "Monthly report: $1", "Отчёт за месяц: $1"],
+  [/^(\S+) (20\d\d)$/, "$1 $2", "$1 $2"],
+  [/^(\S+) (20\d\d), (.+)$/, "$1 $2, $3", "$1 $2, $3"],
+  [/^(.+)% \(orta\)$/, "$1% (average)", "$1% (среднее)"],
+  [/^(\S+) (\d+)$/, "$1 $2", "$1 $2"],
+  [/^(İmtina edilib|Davam edir) (\d+)$/, "$1 $2", "$1 $2"],
+  [/^(.+) yükləndi\.$/, "$1 downloaded.", "$1: загружено."],
+  [/^(.+) hazırdır\.$/, "$1 is ready.", "$1: готово."],
+  [/^Obyekt: (.+)$/, "Site: $1", "Объект: $1"],
+  [/^(.+) \(AZN\)$/, "$1 (AZN)", "$1 (AZN)"],
+  [/^Layihələr: (.+)$/, "Projects: $1", "Проекты: $1"],
+  [/^İstifadəçi adı: (.+)$/, "Username: $1", "Имя пользователя: $1"]
+];
+const LKEY = 'tikinti-dil', LANGS = [['az', 'Azərbaycan dili'], ['en', 'English'], ['ru', 'Русский']];
+let LANG = 'az';
+try { const l = localStorage.getItem(LKEY); if (LANGS.some(q => q[0] === l)) LANG = l; } catch (e) {}
+document.documentElement.lang = LANG;
+function tr(s) {
+  if (LANG === 'az' || typeof s !== 'string' || !/[A-Za-zƏəİıĞğŞşÇçÖöÜü]/.test(s)) return s;
+  const k = LANG === 'en' ? 0 : 1, look = q => Object.hasOwn(DICT, q) ? DICT[q][k] : null;
+  const m = s.match(/^(\s*)([\s\S]*?)(\s*)$/), a = look(m[2]); if (a !== null) return m[1] + a + m[3];
+  for (const p of PATS) { const g = m[2].match(p[0]); if (g) return m[1] + p[k + 1].replace(/\$(\d)/g, (_, i) => tr(g[i])) + m[3]; }
+  const c = s.match(/^([\s,.:()]*)([\s\S]*?)([\s,.:()]*)$/), b = look(c[2]); if (b !== null) return c[1] + b + c[3];
+  if (window.__miss) window.__miss.add(s);
+  return s;
+}
+const TPROPS = ['placeholder', 'aria-label', 'title', 'alt'];
+/* Hər göstərilən mətn buradan keçir; “data-raw” olan elementin mətni tərcümə edilmir */
+const h0 = function (type, props, ...ch) {
+  this[0] = 3; /* htm keşini söndürür: dil dəyişəndə sabit mətnlər də yenilənsin */
+  if (LANG !== 'az' && typeof type === 'string' && !(props && props['data-raw'])) {
+    ch = ch.map(tr);
+    if (props) for (const p of TPROPS) if (typeof props[p] === 'string') props = { ...props, [p]: tr(props[p]) };
+  }
+  return React.createElement(type, props, ...ch);
+};
+const html = htm.bind(h0);
+const Ic = ({ n, s = 18, c = '' }) => { const C = LucideReact[n]; return C ? html`<${C} size=${s} className=${'shrink-0 ' + c} aria-hidden="true" />` : null; };
+
+/* ---------- Sabitlər ---------- */
+const KEY = 'tikinti-platforma-v1';
+let saveWarn = null;
+const PROJ = [
+  { id: 'ag', name: 'Ağ Şəhər Rezidens', kind: 'Yaşayış kompleksi', floors: 16, cols: 5, stage: 'Üzlük və daxili işlər', due: '2027-06-30' },
+  { id: 'ys', name: 'Yasamal Biznes Mərkəzi', kind: 'Ofis binası', floors: 12, cols: 6, stage: 'Monolit karkas', due: '2027-11-15' },
+  { id: 'xr', name: 'Xırdalan Logistika Anbarı', kind: 'Logistika anbarı', floors: 5, cols: 10, stage: 'Döşəmə və mühəndis xətləri', due: '2027-03-20' },
+];
+const pname = id => (PROJ.find(p => p.id === id) || {}).name || 'Mərkəzi anbar';
+/* İcazələr: bölmə → əməliyyatlar. Birinci sıradakı həmişə “baxış”dır */
+const PERM = [
+  ['panel', 'Panel', [['dash.view', 'Panelə baxmaq'], ['money', 'Məbləğ və qiymətləri görmək']]],
+  ['isler', 'Tapşırıqlar', [['task.view', 'Tapşırıqlara baxmaq'], ['task.status', 'Statusu dəyişmək'], ['task.add', 'Tapşırıq yaratmaq'], ['task.edit', 'Tapşırığı redaktə etmək'], ['task.del', 'Tapşırığı silmək']]],
+  ['anbar', 'Anbar', [['stock.view', 'Anbara baxmaq'], ['stock.in', 'Mədaxil etmək'], ['stock.out', 'Məxaric etmək'], ['stock.new', 'Yeni material əlavə etmək']]],
+  ['sorgu', 'Sorğu', [['req.view', 'Sorğulara baxmaq'], ['req.add', 'Sorğu yaratmaq'], ['req.note', 'Rəy yazmaq'], ['req.ok', 'İş sorğusunu təsdiqləmək'], ['req.fin', 'Maliyyə sorğusunu təsdiqləmək'], ['req.do', 'İcraya götürmək və bağlamaq']]],
+  ['cat', 'Çat', [['chat.view', 'Kanalları oxumaq'], ['chat.send', 'Mesaj və fayl göndərmək'], ['chat.dm', 'Şəxsi mesajlaşma']]],
+  ['hesabat', 'Hesabat', [['rep.view', 'Hesabata baxmaq'], ['rep.out', 'CSV və PDF çıxarmaq']]],
+];
+const ALLPERM = PERM.flatMap(g => g[2].map(q => q[0])), PLABEL = Object.fromEntries(PERM.flatMap(g => g[2]));
+const VIEWP = Object.fromEntries(PERM.map(g => [g[0], g[2][0][0]]));
+/* Rol şablonları: hər rola yalnız işi üçün lazım olan minimum. own: yalnız özünə aid tapşırıq və sorğular */
+const C3 = 'chat.view chat.send chat.dm';
+const ROLE = {
+  pm: ['Layihə Rəhbəri', 'dash.view money task.view task.status task.add task.edit task.del stock.view req.view req.add req.note req.ok req.do rep.view rep.out ' + C3],
+  ce: ['Baş mühəndis', 'dash.view task.view task.status task.add task.edit stock.view req.view req.add req.note req.ok ' + C3],
+  en: ['Sahə Mühəndisi', 'dash.view task.view task.status task.add stock.view req.view req.add req.note req.do ' + C3],
+  fo: ['Prorab', 'task.view task.status req.view req.add req.note ' + C3, true],
+  st: ['Anbardar', 'stock.view stock.in stock.out stock.new req.view req.note req.do ' + C3],
+  su: ['Təchizatçı', 'money stock.view req.view req.add req.note ' + C3],
+  fi: ['Maliyyə / Mühasib', 'dash.view money req.view req.note req.fin rep.view rep.out chat.view chat.dm'],
+  sa: ['Təhlükəsizlik mütəxəssisi', 'task.view req.view req.add req.note ' + C3],
+  vi: ['Müşahidəçi', 'dash.view task.view req.view'],
+  wk: ['İşçi', 'task.view req.view req.add chat.view', true],
+};
+const RL = Object.fromEntries(Object.entries(ROLE).map(([k, v]) => [k, v[0]])), rolePerms = k => ROLE[k][1].split(' ');
+const isCustom = u => !!u.own !== !!ROLE[u.role][2] || [...u.perms].sort().join() !== rolePerms(u.role).sort().join();
+const ALLP = PROJ.map(p => p.id);
+/* Nümunə işçilər: administrator onlara giriş verə bilər */
+const DEMO = [
+  { id: 'elcin', name: 'Elçin Məmmədov', job: 'Layihə Rəhbəri', role: 'pm', col: '#1D4ED8', on: true, projects: ALLP },
+  { id: 'resad', name: 'Rəşad Quliyev', job: 'Anbardar', role: 'st', col: '#B45309', on: true, projects: ALLP },
+  { id: 'nigar', name: 'Nigar Əliyeva', job: 'Sahə Mühəndisi', role: 'en', col: '#0F766E', on: true, projects: ALLP },
+  { id: 'gunel', name: 'Günel Həsənova', job: 'Maliyyə', role: 'fi', col: '#9D174D', on: true, projects: ALLP },
+  { id: 'tural', name: 'Tural İsmayılov', job: 'Prorab', role: 'fo', col: '#4338CA', on: true, projects: ALLP },
+  { id: 'vusal', name: 'Vüsal Kərimov', job: 'Təhlükəsizlik üzrə mütəxəssis', role: 'sa', col: '#B91C1C', on: true, projects: ['ag', 'ys'] },
+  { id: 'sebine', name: 'Səbinə Rzayeva', job: 'Təchizat üzrə menecer', role: 'su', col: '#475569', on: false, projects: ALLP },
+].map(p => ({ ...p, active: true, demo: true, perms: rolePerms(p.role), own: !!ROLE[p.role][2] }));
+const COLS = ['#1D4ED8', '#0F766E', '#9D174D', '#4338CA', '#B45309', '#475569'];
+
+/* ---------- Hesablar. Bu versiyada yalnız bu brauzerdə saxlanır; server qoşulanda bu hissə dəyişəcək ---------- */
+/* Tək administrator. Burada parolun özü yox, PBKDF2 izi durur */
+const ADMIN = { login: 'admin', salt: '04e842d1fe6de19197ebe7af109db955', hash: 'dde492982318e52d5d549efe569c75c1132f28bca8faa16a6650fc6be0a08e55' };
+const AKEY = 'tikinti-hesablar-v2', OLDKEY = 'tikinti-hesablar-v1';
+const adminUser = name => ({ id: 'admin', admin: true, name: name || 'Administrator', job: 'Administrator', role: 'pm', perms: ALLPERM, own: false, login: ADMIN.login, col: '#0F172A', on: true, active: true, projects: ALLP });
+let AUTH = { users: [adminUser(), ...DEMO], session: null };
+try {
+  const a = JSON.parse(localStorage.getItem(AKEY)), o = !a && JSON.parse(localStorage.getItem(OLDKEY));
+  if (a && Array.isArray(a.users)) AUTH = { session: a.session, users: [adminUser((a.users.find(u => u.id === 'admin') || {}).name), ...a.users.filter(u => !u.admin && u.id !== 'admin')] };
+  else if (o && Array.isArray(o.users)) { /* əvvəlki versiyanın hesabları: işçilər qalır, icazələr rola görə yenidən verilir */
+    const old = o.users.find(u => u.admin);
+    AUTH = { session: null, users: [adminUser(old && old.name), ...o.users.filter(u => !u.admin).map(u => { const d = DEMO.find(q => q.id === u.id), role = u.role === 'wk' && d ? d.role : u.role; return { ...u, role, perms: rolePerms(role), own: !!ROLE[role][2] }; })] };
+    const raw = old && localStorage.getItem(KEY); if (raw) localStorage.setItem(KEY, raw.split(old.id).join('admin'));
+    localStorage.setItem(AKEY, JSON.stringify(AUTH)); localStorage.removeItem(OLDKEY);
+  }
+} catch (e) {}
+let PEOPLE = AUTH.users;
+function saveAuth(a) { AUTH = a; PEOPLE = a.users; try { localStorage.setItem(AKEY, JSON.stringify(a)); } catch (e) { saveWarn && saveWarn(); } }
+const hex = b => [...new Uint8Array(b)].map(v => v.toString(16).padStart(2, '0')).join('');
+async function hashPw(pw, salt) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
+  return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', iterations: 210000, salt: new TextEncoder().encode(salt) }, k, 256));
+}
+async function setPw(u, pw) { u.salt = hex(crypto.getRandomValues(new Uint8Array(16))); u.hash = await hashPw(pw, u.salt); }
+const genPw = () => { const c = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let o = ''; while (o.length < 12) { const v = crypto.getRandomValues(new Uint8Array(1))[0]; if (v < 220) o += c[v % 55]; } return o; };
+const okLogin = v => /^[a-z0-9._-]{3,}$/.test(v);
+const who = id => PEOPLE.find(p => p.id === id) || { id, name: 'İstifadəçi', job: '', col: '#475569' };
+const T_ST = ['Planlaşdırılır', 'Davam edir', 'Tamamlanıb', 'Gecikir'];
+const T_CAT = ['Beton işləri', 'Armatur', 'Hörgü', 'Elektrik', 'Santexnika', 'Fasad', 'Boya və bəzək', 'Təhlükəsizlik', 'Sənədləşmə'];
+const PRI = ['Təcili', 'Yüksək', 'Normal'];
+const R_TYPE = ['Material tələbi', 'Texnika sifarişi', 'İşçi qüvvəsi', 'Təhlükəsizlik/Nasazlıq', 'Maliyyə təsdiqi'];
+const R_ST = ['Gözləyir', 'Təsdiqlənib', 'İcrada', 'Bağlanıb', 'İmtina edilib'];
+const NEXT = { 'Gözləyir': ['Təsdiqlənib', 'İmtina edilib'], 'Təsdiqlənib': ['İcrada', 'İmtina edilib'], 'İcrada': ['Bağlanıb'], 'Bağlanıb': [], 'İmtina edilib': ['Gözləyir'] };
+const ACT = { 'Təsdiqlənib': 'Təsdiqlə', 'İmtina edilib': 'İmtina et', 'İcrada': 'İcraya götür', 'Bağlanıb': 'Bağla', 'Gözləyir': 'Yenidən aç' };
+const M_CAT = ['Bağlayıcılar', 'Metal', 'Hörgü materialı', 'İnert material', 'Boru və fitinq', 'Boya', 'Elektrik', 'İzolyasiya'];
+const UNITS = ['ton', 'ədəd', 'm³', 'kisə', 'metr', 'm²', 'litr'];
+const X_CAT = ['Material', 'Əmək haqqı', 'Texnika icarəsi', 'Logistika', 'Digər'];
+const X_COL = ['#F59E0B', '#1E293B', '#0E7490', '#94A3B8', '#C2410C'];
+const MON = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'İyun', 'İyul', 'Avqust', 'Sentyabr', 'Oktyabr', 'Noyabr', 'Dekabr'];
+const CH = [
+  { id: 'umumi', d: 'Bütün komanda' }, { id: 'ag-seher-rezidens', d: 'Ağ Şəhər Rezidens', p: 'ag' }, { id: 'yasamal-biznes', d: 'Yasamal Biznes Mərkəzi', p: 'ys' },
+  { id: 'anbar-ve-techizat', d: 'Anbar və təchizat' }, { id: 'tehlukesizlik', d: 'Əməyin təhlükəsizliyi' },
+];
+const TONE = {
+  'Planlaşdırılır': 'bg-slate-100 text-slate-700', 'Davam edir': 'bg-sky-100 text-sky-900', 'Tamamlanıb': 'bg-emerald-100 text-emerald-900', 'Gecikir': 'bg-red-100 text-red-800',
+  'Təcili': 'bg-red-100 text-red-800', 'Yüksək': 'bg-amber-100 text-amber-900', 'Normal': 'bg-slate-100 text-slate-700', 'Azalıb': 'bg-amber-100 text-amber-900', 'Kritik': 'bg-red-100 text-red-800',
+  'Gözləyir': 'bg-amber-100 text-amber-900', 'Təsdiqlənib': 'bg-sky-100 text-sky-900', 'İcrada': 'bg-indigo-100 text-indigo-900', 'Bağlanıb': 'bg-emerald-100 text-emerald-900', 'İmtina edilib': 'bg-slate-200 text-slate-700',
+  'Mədaxil': 'bg-emerald-100 text-emerald-900', 'Məxaric': 'bg-orange-100 text-orange-900',
+};
+
+/* ---------- Köməkçilər ---------- */
+const p2 = n => String(n).padStart(2, '0');
+const iso = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+const today = () => iso(new Date());
+const plus = n => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d); };
+const ago = (days, h, m = 0) => { const d = new Date(); d.setDate(d.getDate() - days); d.setHours(h, m, 0, 0); return Math.min(d.getTime(), Date.now() - 6e4 * (60 - m)); };
+const fd = s => s ? s.split('-').reverse().join('.') : '–';
+const ft = t => { const d = new Date(t); return `${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+const fdt = t => { const s = iso(new Date(t)); return (s === today() ? 'Bu gün' : s === plus(-1) ? 'Dünən' : fd(s)) + ', ' + ft(t); };
+const num = (n, dec = 2) => { const [a, b] = Math.abs(+(+n).toFixed(dec)).toString().split('.'); return (+(+n).toFixed(dec) < 0 ? '−' : '') + a.replace(/\B(?=(\d{3})+$)/g, '\u00a0') + (b ? ',' + b : ''); };
+const azn = n => num(n, Math.abs(n) < 100 ? 2 : 0) + '\u00a0₼';
+const low = s => String(s).toLocaleLowerCase('az');
+const has = (q, ...f) => !q.trim() || f.some(x => low(x || '').includes(low(q.trim())) || low(tr(x || '')).includes(low(q.trim())));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const taskSt = t => t.st !== 'Tamamlanıb' && t.due < today() ? 'Gecikir' : t.st;
+const matSt = m => m.qty <= m.min ? 'Kritik' : m.qty <= m.min * 1.5 ? 'Azalıb' : 'Normal';
+const initials = n => n.split(' ').map(w => w[0]).join('');
+const first = n => n.split(' ')[0];
+const dmId = (a, b) => 'dm:' + [a, b].sort().join('|');
+
+/* ---------- Demo məlumat ---------- */
+function seed() {
+  const M = (code, name, cat, qty, unit, min, price, objs) => ({ code, name, cat, qty, unit, min, price, objs });
+  const T = (n, title, obj, cat, by, due, pri, st) => ({ id: 'TSK-' + n, title, obj, cat, by, due: plus(due), pri, st });
+  const R = (n, title, obj, type, pri, need, st, by, ts, desc, x = {}) => ({ id: 'SRQ-' + n, title, obj, type, pri, need: plus(need), st, by, ts, desc, notes: [], ...x });
+  const V = (type, code, qty, obj, by, ts, note) => ({ id: uid(), type, code, qty, obj, by, ts, note, seed: true });
+  const msgs = {}; const say = (ch, arr) => msgs[ch] = arr.map(([by, ts, text]) => ({ id: uid(), by, ts, text }));
+  say('umumi', [['elcin', ago(1, 9, 5), 'Sabahınız xeyir. Həftəlik iclas cümə saat 10:00-da baş ofisdədir.'], ['gunel', ago(1, 9, 20), 'Dekabr hesabatı üçün qaimələri cümə axşamına qədər göndərin.'], ['tural', ago(1, 11, 40), 'Yasamalda 7-ci mərtəbənin qəlib işləri tamamlandı.'], ['nigar', ago(0, 8, 30), 'Ağ Şəhər üzrə icra sxemlərini yenilədim.']]);
+  say('ag-seher-rezidens', [['nigar', ago(1, 10, 10), 'Şərq fasadında üzlük işləri davam edir.'], ['tural', ago(1, 14, 25), 'B blokunda sement azalır, #SRQ-104 təsdiqini gözləyirik.'], ['elcin', ago(1, 14, 50), 'Baxıram, bu gün cavab verəcəyəm.'], ['nigar', ago(0, 9, 0), 'Lift şaxtasının ölçüləri layihəyə uyğundur.']]);
+  say('yasamal-biznes', [['tural', ago(2, 9, 30), 'Beton nasosu sabah 08:00-da lazımdır, #SRQ-105.'], ['sebine', ago(2, 10, 15), 'Podratçı ilə razılaşdım, vaxtında gələcək.'], ['nigar', ago(1, 16, 0), '8-ci mərtəbə armatur sxemi təsdiqləndi.']]);
+  say('anbar-ve-techizat', [['resad', ago(1, 8, 45), '#MAT-002 armatur minimum limitdən aşağı düşüb.'], ['sebine', ago(1, 9, 10), 'Yeni partiya üçün iki təchizatçıdan qiymət almışam.'], ['resad', ago(0, 8, 15), 'Plitə yapışdırıcısı da bitmək üzrədir.'], ['sebine', ago(0, 8, 40), 'Sifarişə əlavə edirəm.']]);
+  say('tehlukesizlik', [['vusal', ago(2, 8, 0), 'Hündürlükdə işləyənlər üçün təlimat bu gün yenilənib.'], ['vusal', ago(1, 12, 20), 'Yasamalda 6-cı mərtəbənin məhəccəri yerindən oynayıb: #SRQ-107.'], ['tural', ago(1, 12, 35), 'Ərazini bağladım, bərkidirik.']]);
+  say(dmId('elcin', 'resad'), [['resad', ago(1, 17, 10), 'Elçin müəllim, armatur sifarişini təsdiqləyə bilərsiniz?'], ['elcin', ago(1, 17, 30), 'Günel xanımla razılaşdırıb yazacağam.'], ['resad', ago(0, 9, 10), 'Oldu, gözləyirəm.']]);
+  say(dmId('elcin', 'nigar'), [['nigar', ago(1, 15, 5), 'Fasad işlərinin aktını imzaya hazırladım.'], ['elcin', ago(1, 15, 20), 'Təşəkkür edirəm, sabah baxaram.']]);
+  say(dmId('resad', 'sebine'), [['sebine', ago(1, 13, 0), 'Sement maşını səhər 9-da çatacaq.'], ['resad', ago(1, 13, 5), 'Yer hazırdır.']]);
+  const rep = {};
+  const put = (k, obj, budget, x, made, done, prog, note) => rep[k + ':' + obj] = { budget, x, made, done, prog, note };
+  put('2026-10', 'ag', 420000, [214000, 118000, 46000, 19000, 9000], 14, 12, 52, 'Hörgü işləri tamamlandı');
+  put('2026-10', 'ys', 280000, [131000, 88000, 31000, 12000, 7000], 10, 9, 28, '5-ci mərtəbə karkası bitdi');
+  put('2026-10', 'xr', 240000, [118000, 62000, 28000, 14000, 5000], 8, 8, 70, 'Dam örtüyü quraşdırıldı');
+  put('2026-11', 'ag', 450000, [246000, 124000, 52000, 22000, 11000], 17, 15, 60, 'Fasad materialı bahalaşdı');
+  put('2026-11', 'ys', 310000, [168000, 92000, 38000, 15000, 9000], 12, 9, 35, 'Armatur qiyməti plandan yüksək oldu');
+  put('2026-11', 'xr', 220000, [96000, 60000, 24000, 12000, 5000], 7, 7, 79, 'Plan daxilində');
+  put('2026-12', 'ag', 460000, [205000, 112000, 44000, 18000, 8000], 11, 7, 68, 'Ay davam edir');
+  put('2026-12', 'ys', 330000, [149000, 81000, 35000, 13000, 7000], 9, 5, 42, 'Ay davam edir');
+  put('2026-12', 'xr', 180000, [71000, 49000, 17000, 9000, 4000], 5, 4, 86, 'Ay davam edir');
+  return {
+    v: 1, seen: [], rep, msgs, read: {}, readBase: ago(1, 23, 59) - 12 * 36e5,
+    mats: [
+      M('MAT-001', 'Sement M400 (50 kq)', 'Bağlayıcılar', 420, 'kisə', 300, 9.8, ['ag', 'ys', 'xr']), M('MAT-002', 'Armatur Ø12 A500C', 'Metal', 6.5, 'ton', 10, 1480, ['ag', 'ys']),
+      M('MAT-003', 'Armatur Ø16 A500C', 'Metal', 18, 'ton', 8, 1450, ['ys']), M('MAT-004', 'Kərpic M100', 'Hörgü materialı', 24500, 'ədəd', 10000, 0.32, ['ag', 'ys']),
+      M('MAT-005', 'Qazobeton blok 200 mm', 'Hörgü materialı', 1350, 'ədəd', 1000, 3.4, ['ag']), M('MAT-006', 'Yuyulmuş qum', 'İnert material', 96, 'm³', 40, 22, ['ag', 'ys', 'xr']),
+      M('MAT-007', 'Çınqıl 5–20 mm', 'İnert material', 58, 'm³', 50, 28, ['ys', 'xr']), M('MAT-008', 'PPR boru Ø25', 'Boru və fitinq', 780, 'metr', 300, 2.1, ['ag', 'xr']),
+      M('MAT-009', 'Kanalizasiya borusu Ø110', 'Boru və fitinq', 85, 'metr', 120, 6.5, ['xr', 'ag']), M('MAT-010', 'Fasad boyası (ağ)', 'Boya', 540, 'litr', 200, 7.2, ['ag']),
+      M('MAT-011', 'Kabel NYM 3×2,5', 'Elektrik', 2100, 'metr', 800, 2.6, ['ag', 'ys', 'xr']), M('MAT-012', 'Daş yunu 100 mm', 'İzolyasiya', 310, 'm²', 250, 11.5, ['ag', 'xr']),
+      M('MAT-013', 'Plitə yapışdırıcısı (25 kq)', 'Bağlayıcılar', 46, 'kisə', 80, 8.4, ['ag']),
+    ],
+    moves: [
+      V('Məxaric', 'MAT-001', 80, 'ag', 'resad', ago(0, 9, 5), 'B blok suvaq işləri'), V('Mədaxil', 'MAT-006', 40, '', 'resad', ago(1, 10, 20), 'Qaimə № 1182'),
+      V('Məxaric', 'MAT-002', 3.5, 'ys', 'resad', ago(1, 14, 0), '7-ci mərtəbə'), V('Məxaric', 'MAT-009', 45, 'xr', 'resad', ago(2, 11, 15), 'Xarici kanalizasiya'),
+      V('Mədaxil', 'MAT-001', 300, '', 'resad', ago(3, 9, 40), 'Qaimə № 1176'), V('Məxaric', 'MAT-010', 60, 'ag', 'resad', ago(4, 15, 30), 'Şərq fasadı'),
+    ],
+    tasks: [
+      T(201, 'Şərq fasadının üzlük işləri', 'ag', 'Fasad', 'nigar', 9, 'Yüksək', 'Davam edir'), T(202, 'B blok, 9-cu mərtəbənin suvağı', 'ag', 'Boya və bəzək', 'tural', -2, 'Təcili', 'Davam edir'),
+      T(203, '8-ci mərtəbənin armatur bağlanması', 'ys', 'Armatur', 'tural', 4, 'Təcili', 'Davam edir'), T(204, '8-ci mərtəbə plitəsinin betonlanması', 'ys', 'Beton işləri', 'nigar', 8, 'Yüksək', 'Planlaşdırılır'),
+      T(205, 'Sənaye döşəməsinin cilalanması', 'xr', 'Beton işləri', 'tural', 6, 'Normal', 'Davam edir'), T(206, 'Yanğınsöndürmə xəttinin sınağı', 'xr', 'Santexnika', 'nigar', 12, 'Yüksək', 'Planlaşdırılır'),
+      T(207, 'Müvəqqəti məhəccərlərin yoxlanması', 'ys', 'Təhlükəsizlik', 'vusal', -1, 'Təcili', 'Planlaşdırılır'), T(208, 'Lift şaxtasının ölçülməsi', 'ag', 'Sənədləşmə', 'nigar', -3, 'Normal', 'Tamamlanıb'),
+      T(209, 'Əsas elektrik lövhəsinin quraşdırılması', 'xr', 'Elektrik', 'tural', 15, 'Normal', 'Planlaşdırılır'), T(210, 'Dam örtüyünün qəbul aktı', 'xr', 'Sənədləşmə', 'elcin', -6, 'Normal', 'Tamamlanıb'),
+    ],
+    reqs: [
+      R(104, 'B blok üçün sement', 'ag', 'Material tələbi', 'Təcili', 1, 'Gözləyir', 'nigar', ago(1, 14, 20), 'Suvaq işləri dayanmasın deyə sabaha qədər lazımdır.', { code: 'MAT-001', qty: 150 }),
+      R(105, 'Beton nasosu, 1 növbə', 'ys', 'Texnika sifarişi', 'Yüksək', 2, 'Təsdiqlənib', 'nigar', ago(2, 9, 25), '8-ci mərtəbə plitəsi üçün 36 metrlik nasos.'),
+      R(106, 'Armatur alışı üçün ödəniş', 'ys', 'Maliyyə təsdiqi', 'Təcili', 1, 'Gözləyir', 'resad', ago(1, 9, 30), '12 ton Ø12 armatur, təxmini məbləğ 17 760 ₼.'),
+      R(107, '6-cı mərtəbədə məhəccər boşalıb', 'ys', 'Təhlükəsizlik/Nasazlıq', 'Təcili', 0, 'İcrada', 'nigar', ago(1, 12, 15), 'Ərazi lentlə bağlanıb, bərkidilməsi lazımdır.'),
+      R(108, 'Əlavə 6 fəhlə', 'xr', 'İşçi qüvvəsi', 'Normal', 5, 'Gözləyir', 'nigar', ago(2, 16, 10), 'Döşəmə işləri üçün bir həftəlik.'),
+      R(109, 'Kanalizasiya borusu Ø110', 'xr', 'Material tələbi', 'Yüksək', 3, 'Təsdiqlənib', 'nigar', ago(3, 11, 0), 'Xarici xəttin davamı üçün.', { code: 'MAT-009', qty: 60 }),
+      R(103, 'Fasad boyası', 'ag', 'Material tələbi', 'Normal', -4, 'Bağlanıb', 'nigar', ago(6, 10, 0), 'Şərq fasadının ilk qatı.', { code: 'MAT-010', qty: 60, issued: true }),
+      R(102, 'Əlavə ofis konteyneri', 'xr', 'Texnika sifarişi', 'Normal', -5, 'İmtina edilib', 'nigar', ago(8, 13, 0), 'İclaslar üçün.', { notes: [{ by: 'elcin', ts: ago(7, 9, 0), text: 'Mövcud konteynerlər kifayətdir.' }] }),
+    ].map(r => ({ ...r, seed: true })),
+    log: [
+      { ts: ago(0, 9, 5), by: 'resad', obj: 'ag', k: 'out', text: 'Sement M400: 80 kisə obyektə buraxdı', go: 'anbar' }, { ts: ago(1, 14, 20), by: 'nigar', obj: 'ag', k: 'req', text: '#SRQ-104 sement sorğusunu yaratdı', go: 'SRQ-104' },
+      { ts: ago(1, 14, 0), by: 'resad', obj: 'ys', k: 'out', text: 'Armatur Ø12: 3,5 ton obyektə buraxdı', go: 'anbar' }, { ts: ago(1, 12, 15), by: 'nigar', obj: 'ys', k: 'req', text: '#SRQ-107 nasazlıq sorğusunu yaratdı', go: 'SRQ-107' },
+      { ts: ago(1, 10, 20), by: 'resad', obj: '', k: 'in', text: 'Yuyulmuş qum: 40 m³ qəbul etdi', go: 'anbar' }, { ts: ago(2, 11, 15), by: 'resad', obj: 'xr', k: 'out', text: 'Kanalizasiya borusu: 45 metr obyektə buraxdı', go: 'anbar' },
+      { ts: ago(3, 17, 0), by: 'nigar', obj: 'ag', k: 'task', text: 'Lift şaxtasının ölçülməsini tamamladı', go: 'isler' },
+    ],
+  };
+}
+function load() { try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.v === 1 && d.mats) return d; } catch (e) {} return seed(); }
+function save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { saveWarn && saveWarn(); } }
+
+/* Hesabat: ilkin ay datası + istifadəçinin canlı əməliyyatları */
+function report(db, k, obj) {
+  const base = db.rep[k + ':' + obj], x = base ? [...base.x] : [0, 0, 0, 0, 0];
+  const inM = ts => ts && iso(new Date(ts)).startsWith(k);
+  db.moves.filter(m => !m.seed && m.type === 'Məxaric' && m.obj === obj && inM(m.ts)).forEach(m => { x[0] += m.sum; });
+  const made = (base ? base.made : 0) + db.reqs.filter(r => !r.seed && r.obj === obj && inM(r.ts)).length;
+  const done = (base ? base.done : 0) + db.reqs.filter(r => r.obj === obj && r.st === 'Bağlanıb' && inM(r.closed)).length;
+  const past = Object.keys(db.rep).filter(q => q.endsWith(':' + obj) && q.slice(0, 7) <= k).sort().pop();
+  const spent = x.reduce((a, b) => a + b, 0);
+  return { obj, budget: base ? base.budget : 0, x, spent, made, done, prog: base ? base.prog : past ? db.rep[past].prog : 0, note: base ? base.note : '', any: !!base || spent > 0 || made > 0 || done > 0 };
+}
+function total(rows) { const s = f => rows.reduce((a, r) => a + f(r), 0); return { budget: s(r => r.budget), spent: s(r => r.spent), made: s(r => r.made), done: s(r => r.done), x: X_CAT.map((_, i) => s(r => r.x[i])), prog: rows.length ? Math.round(s(r => r.prog) / rows.length) : 0, any: rows.some(r => r.any) }; }
+const months = db => [...new Set(Object.keys(db.rep).map(k => k.slice(0, 7)))].sort();
+const curMonth = db => { const n = today().slice(0, 7), m = months(db); return m.includes(n) ? n : m.filter(q => q < n).pop() || m[0]; };
+const objIds = (o, x) => o === 'all' ? x.allowed : [o];
+
+/* ---------- İcazələr ---------- */
+const reqPerm = (r, to) => to === 'İcrada' || to === 'Bağlanıb' ? 'req.do' : r.type === 'Maliyyə təsdiqi' ? 'req.fin' : 'req.ok';
+const NOPE = 'Bu əməliyyat üçün icazəniz yoxdur.';
+
+/* ---------- Kiçik komponentlər ---------- */
+const Btn = ({ kind = 'plain', icon, children, dim, hide, cls = '', ...p }) => hide ? null : html`<button type="button" ...${p} className=${'inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-3.5 text-sm font-semibold transition-colors ' + ({ main: 'bg-amber-500 text-slate-950 hover:bg-amber-400', dark: 'bg-slate-800 text-white hover:bg-slate-700', plain: 'border border-slate-300 bg-white text-slate-800 hover:bg-slate-50', red: 'bg-red-700 text-white hover:bg-red-600' })[kind] + (dim ? ' opacity-50 ' : ' ') + cls}>${icon && html`<${Ic} n=${icon} s=${17} />`}${children}</button>`;
+const IBtn = ({ n, label, hide, cls = '', ...p }) => hide ? null : html`<button type="button" aria-label=${label} title=${label} ...${p} className=${'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 ' + cls}><${Ic} n=${n} /></button>`;
+const Tag = ({ t }) => html`<span className=${'inline-block whitespace-nowrap rounded px-2 py-0.5 text-[13px] font-medium ' + (TONE[t] || 'bg-slate-100')}>${t}</span>`;
+const Av = ({ id, s = 36 }) => { const p = who(id); return html`<span aria-hidden="true" className="inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white" style=${{ width: s, height: s, background: p.col, fontSize: Math.max(13, s * .36) }}>${initials(p.name)}</span>`; };
+const Bar = ({ v, c = '#F59E0B', h = 8 }) => html`<div className="w-full overflow-hidden rounded-full bg-slate-200" style=${{ height: h }}><div className="h-full rounded-full" style=${{ width: Math.min(100, v) + '%', background: c }} /></div>`;
+const Card = ({ title, right, children, cls = '' }) => html`<section className=${'card ' + cls}>${title && html`<div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3"><h2 className="text-base font-semibold">${title}</h2>${right}</div>`}${children}</section>`;
+const Empty = ({ t }) => html`<p className="px-4 py-10 text-center text-sm text-slate-600">${t}</p>`;
+const Fld = ({ l, children, err, hint }) => html`<label className="block"><span className="mb-1 block text-sm font-medium text-slate-700">${l}</span>${children}${err ? html`<span className="mt-1 block text-[13px] text-red-700">${err}</span>` : hint ? html`<span className="mt-1 block text-[13px] text-slate-600">${hint}</span>` : null}</label>`;
+const Sel = ({ opts, ...p }) => html`<select ...${p} className=${'inp ' + (p.className || '')}>${opts.map(o => { const [v, t] = Array.isArray(o) ? o : [o, o]; return html`<option key=${v} value=${v}>${t}</option>`; })}</select>`;
+const Search = ({ id, v, set, ph }) => html`<div className="relative min-w-0 flex-1 basis-56"><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"><${Ic} n="Search" s=${17} /></span><input id=${id} aria-label=${ph} className="inp pl-10!" placeholder=${ph} value=${v} onChange=${e => set(e.target.value)} /></div>`;
+const Head = ({ t, sub, children }) => html`<div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-2xl font-bold tracking-tight">${t}</h1>${sub && html`<p className="mt-0.5 text-sm text-slate-600">${sub}</p>`}</div><div className="noprint flex flex-wrap gap-2">${children}</div></div>`;
+const Chips = ({ opts, v, set, count }) => html`<div className="flex flex-wrap gap-1.5">${opts.map(o => html`<button type="button" key=${o} aria-pressed=${v === o} onClick=${() => set(o)} className=${'min-h-10 rounded-md px-3 text-sm font-medium ' + (v === o ? 'bg-slate-800 text-white' : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50')}>${o}${count ? ' ' + count(o) : ''}</button>`)}</div>`;
+/* Mətn içində #SRQ-104 və #MAT-002 istinadları */
+const Rich = ({ t, x }) => t.split(/(#(?:SRQ|MAT)-\d+)/g).map((s, i) => /^#(SRQ|MAT)-\d+$/.test(s) ? html`<button type="button" key=${i} onClick=${() => x.openRef(s.slice(1))} className="font-semibold text-sky-800 underline underline-offset-2">${s}</button>` : s);
+
+function Modal({ title, close, children, foot, wide }) {
+  const ref = useRef();
+  useEffect(() => {
+    const prev = document.activeElement, el = ref.current;
+    const f = el.querySelector('input,select,textarea') || el; f.focus({ preventScroll: true });
+    const k = e => {
+      if (e.key === 'Escape') close();
+      if (e.key === 'Tab') { const a = [...el.querySelectorAll('button,input,select,textarea')].filter(q => !q.disabled); if (e.shiftKey && document.activeElement === a[0]) { e.preventDefault(); a[a.length - 1].focus(); } else if (!e.shiftKey && document.activeElement === a[a.length - 1]) { e.preventDefault(); a[0].focus(); } }
+    };
+    addEventListener('keydown', k); document.body.style.overflow = 'hidden';
+    return () => { removeEventListener('keydown', k); document.body.style.overflow = ''; prev && prev.focus && prev.focus(); };
+  }, []);
+  return html`<div className="noprint fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 sm:items-center sm:p-4" onMouseDown=${e => e.target === e.currentTarget && close()}>
+    <div ref=${ref} tabIndex="-1" role="dialog" aria-modal="true" aria-label=${title} className=${'flex max-h-[92dvh] w-full flex-col rounded-t-xl bg-white shadow-2xl sm:rounded-xl ' + (wide ? 'sm:max-w-2xl' : 'sm:max-w-lg')}>
+      <div className="flex items-center justify-between gap-2 border-b border-slate-200 py-2 pl-5 pr-2"><h2 className="text-lg font-semibold">${title}</h2><${IBtn} n="X" label="Bağla" onClick=${close} /></div>
+      <div className="overflow-y-auto px-5 py-4">${children}</div>
+      ${foot && html`<div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 px-5 py-3">${foot}</div>`}
+    </div></div>`;
+}
+
+/* ---------- A. İdarə paneli ---------- */
+function Building({ p, v }) {
+  const W = 200, H = 150, hall = p.id === 'xr', bw = hall ? 176 : 92, fh = hall ? 14 : Math.min(9.2, 128 / p.floors), bh = p.floors * fh, x0 = (W - bw) / 2, built = Math.round(p.floors * v / 100), cells = [];
+  for (let f = 0; f < p.floors; f++) for (let c = 0; c < p.cols; c++) {
+    const w = bw / p.cols, on = f < built;
+    cells.push(html`<rect key=${f + '-' + c} x=${x0 + c * w + 2} y=${H - 6 - (f + 1) * fh + 1.6} width=${w - 4} height=${fh - 3.2} fill=${on ? '#FCD34D' : 'none'} stroke=${on ? 'none' : '#64748B'} strokeWidth=".7" />`);
+  }
+  const top = H - 6 - bh, by = H - 6 - built * fh;
+  return html`<svg viewBox=${`0 0 ${W} ${H}`} className="h-36 w-full" role="img" aria-label=${`${p.name}: ${v}% tamamlanıb`}>
+    <rect x=${x0} y=${by} width=${bw} height=${built * fh} fill="#334155" /><rect x=${x0 + bw * .8} y=${by} width=${bw * .2} height=${built * fh} fill="#0F172A" opacity=".45" />
+    ${cells}<rect x=${x0} y=${top} width=${bw} height=${bh} fill="none" stroke="#64748B" strokeWidth=".8" strokeDasharray="3 3" />
+    ${!hall && html`<g stroke="#F59E0B" strokeWidth="1.6" fill="none"><path d=${`M${x0 + bw + 16} ${H - 6}V6M${x0 - 14} 12H${x0 + bw + 34}M${x0 + bw + 16} 4L${x0 + 16} 12M${x0 + bw + 16} 4L${x0 + bw + 34} 12`} /><path d=${`M${x0 + 6} 12V${Math.max(16, by - 7)}`} strokeWidth=".9" /></g><rect x=${x0 + bw + 26} y="12" width="8" height="8" fill="#F59E0B" />`}
+    <rect x="0" y=${H - 6} width=${W} height="6" fill="#475569" /></svg>`;
+}
+function Dash({ x }) {
+  const { db, obj, inObj } = x, k = curMonth(db), ids = objIds(obj, x), t = total(ids.map(o => report(db, k, o)));
+  const { can } = x, pend = db.reqs.filter(r => x.seeReq(r) && r.st === 'Gözləyir'), urgent = db.reqs.filter(r => x.seeReq(r) && r.pri === 'Təcili' && !['Bağlanıb', 'İmtina edilib'].includes(r.st));
+  const crit = db.mats.filter(m => matSt(m) === 'Kritik' && x.inMat(m));
+  const pct = t.budget ? Math.round(t.spent / t.budget * 100) : 0, projs = PROJ.filter(p => ids.includes(p.id));
+  const log = db.log.filter(l => x.inLog(l.obj) && x.seeLog(l)).slice(0, 9), mon = MON[+k.slice(5) - 1];
+  const kpi = [
+    ['Building2', 'Aktiv layihələr', projs.length, 'Orta icra ' + Math.round(projs.reduce((a, p) => a + report(db, k, p.id).prog, 0) / projs.length) + '%', () => can('task.view') && x.go('isler'), 1],
+    ['Wallet', mon + ' xərci', azn(t.spent), `Büdcənin ${pct}%-i`, () => can('rep.view') && x.go('hesabat'), can('money')],
+    ['ClipboardList', 'Gözləyən sorğular', pend.length, pend.filter(r => r.pri === 'Təcili').length + ' təcili', () => x.go('sorgu', { reqSt: 'Gözləyir', kan: false }), can('req.view')],
+    ['TriangleAlert', 'Kritik anbar', crit.length, crit.length ? 'Limitdən aşağı material' : 'Hamısı limitdən yuxarı', () => x.go('anbar', { onlyCrit: true }), can('stock.view')],
+  ].filter(q => q[5]);
+  const icon = { in: 'PackagePlus', out: 'PackageMinus', req: 'ClipboardList', task: 'ListChecks', mat: 'Package' };
+  return html`<div>
+    <${Head} t="İdarə paneli" sub=${obj === 'all' ? 'Bütün obyektlər' : pname(obj)}><${Btn} kind="main" icon="Plus" hide=${!x.can('req.add')} onClick=${() => x.newReq()}>Yeni sorğu<//><//>
+    <section className="mb-4 rounded-lg bg-slate-900 text-white"><div className=${'grid gap-px ' + (projs.length > 1 ? 'md:grid-cols-3' : '')}>${projs.map(p => { const v = report(db, k, p.id).prog; return html`<button type="button" key=${p.id} onClick=${() => x.setObj(obj === p.id ? 'all' : p.id)} className="flex flex-col rounded-lg p-4 text-left hover:bg-slate-800">
+      <${Building} p=${p} v=${v} /><span className="mt-3 flex w-full items-baseline justify-between gap-2"><b className="font-semibold">${p.name}</b><b className="text-xl text-amber-400">${v}%</b></span>
+      <span className="my-2 block h-2 w-full overflow-hidden rounded-full bg-slate-700"><span className="block h-full rounded-full bg-amber-500" style=${{ width: v + '%' }} /></span>
+      <span className="block text-sm text-slate-300">${p.stage}, təhvil ${fd(p.due)}</span></button>`; })}</div></section>
+    <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">${kpi.map(([i, l, v, s, f], n) => html`<button type="button" key=${n} onClick=${f} className="card flex flex-col p-4 text-left hover:border-slate-400"><span className="flex items-center gap-2 text-sm text-slate-600"><${Ic} n=${i} c=${i === 'TriangleAlert' && crit.length ? 'text-red-700' : 'text-amber-700'} />${l}</span><span className="mt-1.5 block text-xl font-bold sm:text-2xl">${v}</span><span className="mt-0.5 block text-sm text-slate-600">${s}</span>${i === 'Wallet' && html`<span className="mt-2 block w-full"><${Bar} v=${pct} h=${6} c=${pct > 100 ? '#B91C1C' : '#F59E0B'} /></span>`}</button>`)}</div>
+    <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid content-start gap-4">
+        ${can('req.view') && html`<${Card} title="Təcili sorğular" right=${html`<button type="button" className="min-h-10 text-sm font-semibold text-sky-800" onClick=${() => x.go('sorgu')}>Hamısı</button>`}>${urgent.length ? html`<ul className="divide-y divide-slate-200">${urgent.map(r => html`<li key=${r.id}><button type="button" onClick=${() => x.openReq(r.id)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-slate-50"><span className="min-w-0"><b className="block text-sm font-semibold">${r.title}</b><span className="text-[13px] text-slate-600">${r.id}, ${pname(r.obj)}, ${fd(r.need)}</span></span><${Tag} t=${r.st} /></button></li>`)}</ul>` : html`<${Empty} t="Təcili sorğu yoxdur." />`}<//>`}
+        ${can('stock.view') && html`<${Card} title="Kritik materiallar" right=${html`<button type="button" className="min-h-10 text-sm font-semibold text-sky-800" onClick=${() => x.go('anbar', { onlyCrit: true })}>Anbara keç</button>`}>${crit.length ? html`<ul className="divide-y divide-slate-200">${crit.map(m => html`<li key=${m.code} className="flex items-center gap-3 px-4 py-2.5"><span className="min-w-0 flex-1"><b className="block text-sm font-semibold">${m.name}</b><span className="mb-1.5 block text-[13px] text-slate-600">Qalıq ${num(m.qty)} ${m.unit}, limit ${num(m.min)}</span><${Bar} v=${m.min ? m.qty / m.min * 100 : 0} c="#B91C1C" h=${5} /></span><${Btn} hide=${!can('stock.in')} onClick=${() => x.newMove({ type: 'Mədaxil', code: m.code })}>Mədaxil<//></li>`)}</ul>` : html`<${Empty} t="Kritik qalıq yoxdur." />`}<//>`}
+      </div>
+      <${Card} title="Son fəaliyyətlər">${log.length ? html`<ul className="divide-y divide-slate-200">${log.map((l, i) => html`<li key=${i}><button type="button" onClick=${() => l.go.startsWith('SRQ') ? x.openReq(l.go) : x.go(l.go)} className="flex w-full gap-3 px-4 py-3 text-left hover:bg-slate-50"><span className="mt-0.5 text-slate-500"><${Ic} n=${icon[l.k] || 'Activity'} /></span><span className="text-sm"><b className="font-semibold">${who(l.by).name}</b> ${l.text}<span className="block text-[13px] text-slate-600">${fdt(l.ts)}${l.obj ? ', ' + pname(l.obj) : ''}</span></span></button></li>`)}</ul>` : html`<${Empty} t="Bu obyekt üzrə fəaliyyət yoxdur." />`}<//>
+    </div></div>`;
+}
+
+/* ---------- B. Tapşırıqlar ---------- */
+function Tasks({ x }) {
+  const { db, inObj } = x, [q, setQ] = useState(''), [st, setSt] = useState('Hamısı'), { can } = x;
+  const base = db.tasks.filter(t => x.seeTask(t) && has(q, t.title, t.cat, t.id, who(t.by).name, pname(t.obj)));
+  const list = base.filter(t => st === 'Hamısı' || taskSt(t) === st).sort((a, b) => (a.st === 'Tamamlanıb') - (b.st === 'Tamamlanıb') || a.due.localeCompare(b.due));
+  const edit = t => can(t.id ? 'task.edit' : 'task.add') ? x.setModal({ t: 'task', f: { ...t } }) : x.deny();
+  const Pill = ({ t }) => !can('task.status') ? html`<${Tag} t=${taskSt(t)} />` : html`<button type="button" title="Statusu dəyiş" aria-label=${'Statusu dəyiş: ' + taskSt(t)} onClick=${() => x.nextTask(t)} className=${'inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded px-2.5 text-[13px] font-semibold ' + TONE[taskSt(t)]}>${taskSt(t)}<${Ic} n="RefreshCw" s=${13} /></button>`;
+  const Acts = ({ t }) => html`<span className="flex"><${IBtn} n="Pencil" label="Redaktə et" hide=${!can('task.edit')} onClick=${() => edit(t)} /><${IBtn} n="Trash2" label="Sil" cls="text-red-700" hide=${!can('task.del')} onClick=${() => x.setModal({ t: 'ask', title: 'Tapşırığı sil', text: `“${t.title}” silinsin? Bunu geri qaytarmaq olmur.`, yes: 'Sil', run: 'delTask', id: t.id })} /></span>`;
+  return html`<div><${Head} t="Siyahılar və tapşırıqlar" sub=${can('task.status') ? 'Statusu dəyişmək üçün üzərinə klikləyin. Vaxtı keçən iş avtomatik “Gecikir” olur.' : ''}><${Btn} kind="main" icon="Plus" hide=${!can('task.add')} onClick=${() => edit({ title: '', obj: x.obj === 'all' ? x.allowed[0] : x.obj, cat: T_CAT[0], by: x.me, due: plus(7), pri: 'Normal', st: 'Planlaşdırılır' })}>Yeni tapşırıq<//><//>
+    <div className="mb-3 flex flex-wrap items-center gap-2"><${Search} id="q-task" v=${q} set=${setQ} ph="Tapşırıq, məsul şəxs və ya kateqoriya axtar" /><${Chips} opts=${['Hamısı', ...T_ST]} v=${st} set=${setSt} count=${o => base.filter(t => o === 'Hamısı' || taskSt(t) === o).length} /></div>
+    <${Card}>${!list.length ? html`<${Empty} t="Bu filtrə uyğun tapşırıq yoxdur." />` : html`<div><div className="hidden overflow-x-auto xl:block"><table className="w-full"><thead><tr className="border-b border-slate-200 bg-slate-50">${['İşin adı', 'Obyekt', 'Kateqoriya', 'Məsul şəxs', 'Son tarix', 'Prioritet', 'Status', ''].map((h, i) => html`<th key=${i} className="th">${h}</th>`)}</tr></thead><tbody className="divide-y divide-slate-200">${list.map(t => html`<tr key=${t.id}><td className="td font-medium">${t.title}</td><td className="td">${pname(t.obj)}</td><td className="td">${t.cat}</td><td className="td">${who(t.by).name}</td><td className=${'td whitespace-nowrap ' + (taskSt(t) === 'Gecikir' ? 'font-semibold text-red-700' : '')}>${fd(t.due)}</td><td className="td"><${Tag} t=${t.pri} /></td><td className="td"><${Pill} t=${t} /></td><td className="td py-1!"><${Acts} t=${t} /></td></tr>`)}</tbody></table></div>
+      <ul className="divide-y divide-slate-200 xl:hidden">${list.map(t => html`<li key=${t.id} className="p-4"><div className="flex items-start justify-between gap-2"><b className="font-semibold">${t.title}</b><${Tag} t=${t.pri} /></div><p className="mt-1 text-sm text-slate-600">${pname(t.obj)}, ${t.cat}</p><p className="text-sm text-slate-600">${who(t.by).name}, son tarix ${fd(t.due)}</p><div className="mt-2 flex items-center justify-between"><${Pill} t=${t} /><${Acts} t=${t} /></div></li>`)}</ul></div>`}<//></div>`;
+}
+
+/* ---------- C. Anbar ---------- */
+function Stock({ x }) {
+  const { db, obj, ui, setUi } = x, [q, setQ] = useState(''), [cat, setCat] = useState(''), [mt, setMt] = useState(''), { can } = x, mvOk = can('stock.in') || can('stock.out'), money = can('money'), only = ui.onlyCrit;
+  const all = db.mats.filter(x.inMat), list = all.filter(m => has(q, m.name, m.code, m.cat) && (!cat || m.cat === cat) && (!only || matSt(m) === 'Kritik'));
+  const mv = db.moves.filter(m => x.inLog(m.obj) && (!mt || m.type === mt)).sort((a, b) => b.ts - a.ts), mat = c => db.mats.find(m => m.code === c) || { name: c, unit: '' };
+  const cats = [...new Set([...M_CAT, ...db.mats.map(m => m.cat)])];
+  return html`<div><${Head} t="Anbar idarəetməsi" sub=${money ? `${all.length} material, ümumi dəyəri ${azn(all.reduce((a, m) => a + m.qty * m.price, 0))}. Qalıq mərkəzi anbar üzrədir.` : ''}>
+      <${Btn} icon="PackageOpen" hide=${!can('stock.new')} onClick=${() => x.setModal({ t: 'mat', f: { name: '', cat: M_CAT[0], qty: '', unit: 'ədəd', min: '', price: '' } })}>Yeni material<//><${Btn} kind="main" icon="ArrowDownUp" hide=${!mvOk} onClick=${() => x.newMove({})}>Mədaxil / Məxaric<//><//>
+    <div className="mb-3 flex flex-wrap items-center gap-2"><${Search} id="q-mat" v=${q} set=${setQ} ph="Material adı və ya kodu axtar" /><div className="w-full sm:w-52"><${Sel} id="cat-mat" aria-label="Kateqoriya" value=${cat} onChange=${e => setCat(e.target.value)} opts=${[['', 'Bütün kateqoriyalar'], ...cats]} /></div>
+      <button type="button" role="switch" aria-checked=${!!only} onClick=${() => setUi({ onlyCrit: !only })} className="flex min-h-11 items-center gap-2 text-sm font-medium"><span className=${'relative h-6 w-11 rounded-full transition-colors ' + (only ? 'bg-red-700' : 'bg-slate-400')}><span className=${'absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ' + (only ? 'left-5.5' : 'left-0.5')} /></span>Yalnız kritik</button></div>
+    <${Card} cls="mb-4">${!list.length ? html`<${Empty} t="Uyğun material tapılmadı." />` : html`<div><div className="hidden overflow-x-auto lg:block"><table className="w-full"><thead><tr className="border-b border-slate-200 bg-slate-50">${['Kod', 'Material', 'Kateqoriya', 'Qalıq', 'Min. limit', money && 'Vahid qiyməti', 'Status', ''].map((h, i) => h !== false && html`<th key=${i} className=${'th ' + ([3, 4, 5].includes(i) ? 'text-right!' : '')}>${h}</th>`)}</tr></thead><tbody className="divide-y divide-slate-200">${list.map(m => html`<tr key=${m.code} className=${x.mark === m.code ? 'bg-amber-50' : ''}><td className="td whitespace-nowrap text-slate-600">${m.code}</td><td className="td font-medium">${m.name}</td><td className="td">${m.cat}</td><td className="td whitespace-nowrap text-right font-semibold">${num(m.qty)} ${m.unit}</td><td className="td whitespace-nowrap text-right">${num(m.min)} ${m.unit}</td>${money && html`<td className="td whitespace-nowrap text-right">${azn(m.price)}</td>`}<td className="td"><${Tag} t=${matSt(m)} /></td><td className="td py-1! text-right"><${IBtn} hide=${!mvOk} n="ArrowDownUp" label=${'Mədaxil / Məxaric: ' + m.name} onClick=${() => x.newMove({ code: m.code })} /></td></tr>`)}</tbody></table></div>
+      <ul className="divide-y divide-slate-200 lg:hidden">${list.map(m => html`<li key=${m.code} className=${'flex items-center gap-2 px-4 py-3 ' + (x.mark === m.code ? 'bg-amber-50' : '')}><div className="min-w-0 flex-1"><b className="text-sm font-semibold">${m.name}</b><p className="text-[13px] text-slate-600">${m.code}, ${m.cat}${money && html`<span>, ${azn(m.price)}/${m.unit}</span>`}</p><p className="mt-1 text-sm"><b>${num(m.qty)} ${m.unit}</b> <span className="text-slate-600">(limit ${num(m.min)})</span></p></div><${Tag} t=${matSt(m)} /><${IBtn} hide=${!mvOk} n="ArrowDownUp" label=${'Mədaxil / Məxaric: ' + m.name} onClick=${() => x.newMove({ code: m.code })} /></li>`)}</ul></div>`}
+      <p className="border-t border-slate-200 px-4 py-2.5 text-[13px] text-slate-600">Kritik: qalıq limitə bərabər və ya ondan azdır. Azalıb: qalıq limitin 1,5 mislindən çox deyil.</p><//>
+    <${Card} title="Əməliyyat tarixçəsi" right=${html`<div className="w-44"><${Sel} id="mv-type" aria-label="Əməliyyat növü" value=${mt} onChange=${e => setMt(e.target.value)} opts=${[['', 'Bütün əməliyyatlar'], 'Mədaxil', 'Məxaric']} /></div>`}>${!mv.length ? html`<${Empty} t="Əməliyyat yoxdur." />` : html`<div><div className="hidden gap-x-4 border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[13px] font-semibold text-slate-600 sm:grid sm:grid-cols-[150px_90px_minmax(0,1.3fr)_minmax(0,1fr)]">${['Tarix', 'Növ', 'Material və miqdar', 'Obyekt və məsul şəxs'].map(h => html`<span key=${h}>${h}</span>`)}</div><ul className="divide-y divide-slate-200">${mv.map(m => html`<li key=${m.id} className="grid gap-x-4 gap-y-1 px-4 py-3 text-sm sm:grid-cols-[150px_90px_minmax(0,1.3fr)_minmax(0,1fr)] sm:items-center"><span className="text-slate-600">${fdt(m.ts)}</span><span><${Tag} t=${m.type} /></span><span><b className="font-semibold">${mat(m.code).name}</b>, ${num(m.qty)} ${mat(m.code).unit}${m.note && html`<span className="block text-[13px] text-slate-600">${m.note}</span>`}</span><span>${pname(m.obj)}<span className="block text-[13px] text-slate-600">${who(m.by).name}</span></span></li>`)}</ul></div>`}<//></div>`;
+}
+
+/* ---------- D. Sorğular ---------- */
+function Reqs({ x }) {
+  const { db, inObj, ui, setUi } = x, [q, setQ] = useState(''), [ty, setTy] = useState(''), [over, setOver] = useState(''), st = ui.reqSt || 'Hamısı', kan = ui.kan;
+  const base = db.reqs.filter(r => x.seeReq(r) && (!ty || r.type === ty) && has(q, r.title, r.id, r.desc, pname(r.obj), who(r.by).name)).sort((a, b) => b.ts - a.ts), list = base.filter(r => st === 'Hamısı' || r.st === st);
+  return html`<div><${Head} t="Sorğular" sub="Material, texnika, işçi qüvvəsi, nasazlıq və maliyyə tələbləri">
+      <div className="flex rounded-md border border-slate-300 bg-white p-0.5">${[['Kanban', true, 'Columns3'], ['Cədvəl', false, 'Table2']].map(([l, v, i]) => html`<button type="button" key=${l} aria-pressed=${kan === v} onClick=${() => setUi({ kan: v })} className=${'inline-flex min-h-10 items-center gap-1.5 rounded px-3 text-sm font-medium ' + (kan === v ? 'bg-slate-800 text-white' : 'text-slate-700')}><${Ic} n=${i} s=${16} />${l}</button>`)}</div><${Btn} kind="main" icon="Plus" hide=${!x.can('req.add')} onClick=${() => x.newReq()}>Yeni sorğu yarat<//><//>
+    <div className="mb-3 flex flex-wrap items-center gap-2"><${Search} id="q-req" v=${q} set=${setQ} ph="Sorğu nömrəsi və ya başlıq axtar" /><div className="w-full sm:w-56"><${Sel} id="ty-req" aria-label="Sorğu növü" value=${ty} onChange=${e => setTy(e.target.value)} opts=${[['', 'Bütün növlər'], ...R_TYPE]} /></div>${!kan && html`<${Chips} opts=${['Hamısı', ...R_ST]} v=${st} set=${v => setUi({ reqSt: v })} count=${o => base.filter(r => o === 'Hamısı' || r.st === o).length} />`}</div>
+    ${kan ? html`<div className="overflow-x-auto pb-2"><div className="grid min-w-[960px] grid-cols-5 gap-3">${R_ST.map(s => { const c = base.filter(r => r.st === s); return html`<div key=${s} onDragOver=${e => { e.preventDefault(); setOver(s); }} onDragLeave=${() => setOver('')} onDrop=${e => { e.preventDefault(); setOver(''); x.moveReq(e.dataTransfer.getData('text'), s); }} className=${'min-h-60 rounded-lg p-2 ' + (over === s ? 'bg-amber-100' : 'bg-slate-200/70')}><h2 className="flex justify-between px-1.5 py-1.5 text-sm font-semibold">${s}<span className="text-slate-600">${c.length}</span></h2><div className="grid gap-2">${c.map(r => html`<article key=${r.id} draggable="true" onDragStart=${e => e.dataTransfer.setData('text', r.id)} className="rounded-md border border-slate-200 bg-white p-3"><button type="button" onClick=${() => x.openReq(r.id)} className="block w-full text-left"><span className="flex items-center justify-between gap-1 text-[13px] text-slate-600">${r.id}<${Tag} t=${r.pri} /></span><b className="mt-1.5 block text-sm font-semibold">${r.title}</b><span className="mt-1 block text-[13px] text-slate-600">${pname(r.obj)}</span><span className="block text-[13px] text-slate-600">${r.type}, ${fd(r.need)}</span></button>${NEXT[s].length > 0 && s !== 'İmtina edilib' && html`<${Btn} cls="mt-2 w-full" hide=${!x.can(reqPerm(r, NEXT[s][0]))} onClick=${() => x.moveReq(r.id, NEXT[s][0])}>${ACT[NEXT[s][0]]}<//>`}</article>`)}${!c.length && html`<p className="px-2 py-6 text-center text-[13px] text-slate-600">Sorğu yoxdur</p>`}</div></div>`; })}</div></div>`
+    : html`<${Card}>${!list.length ? html`<${Empty} t="Bu filtrə uyğun sorğu yoxdur." />` : html`<div><div className="hidden gap-x-4 border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[13px] font-semibold text-slate-600 md:grid md:grid-cols-[76px_minmax(0,1.5fr)_minmax(0,1.2fr)_90px_80px_110px]">${['Nömrə', 'Başlıq', 'Obyekt və növ', 'Tarix', 'Prioritet', 'Status'].map(h => html`<span key=${h}>${h}</span>`)}</div><ul className="divide-y divide-slate-200">${list.map(r => html`<li key=${r.id}><button type="button" onClick=${() => x.openReq(r.id)} className="grid w-full gap-x-4 gap-y-1.5 px-4 py-3 text-left text-sm hover:bg-slate-50 md:grid-cols-[76px_minmax(0,1.5fr)_minmax(0,1.2fr)_90px_80px_110px] md:items-center"><span className="text-slate-600">${r.id}</span><b className="font-semibold">${r.title}</b><span>${pname(r.obj)}<span className="block text-[13px] text-slate-600">${r.type}</span></span><span>${fd(r.need)}</span><span><${Tag} t=${r.pri} /></span><span><${Tag} t=${r.st} /></span></button></li>`)}</ul></div>`}<//>`}</div>`;
+}
+
+/* ---------- E. Çat ---------- */
+function Chat({ x }) {
+  const { db, ui, setUi, me } = x, ch = ui.ch, [q, setQ] = useState(''), [mq, setMq] = useState(''), end = useRef(), file = useRef(), inp = useRef(), txt = ui.draft || '', setTxt = v => setUi({ draft: v });
+  const isDm = ch.startsWith('dm:'), other = isDm ? ch.slice(3).split('|').find(i => i !== me) : '', list = db.msgs[ch] || [], shown = list.filter(m => has(mq, m.text, who(m.by).name));
+  useEffect(() => { if (end.current) end.current.scrollTop = 1e7; }, [ch, list.length, x.typing]);
+  useEffect(() => { if (x.unread(ch)) x.markRead(ch); });
+  const send = () => { const t = txt.trim(); if (!t) return; setTxt(''); x.send(ch, { text: t }); };
+  const tail = (txt.match(/#([A-Za-z]*-?\d*)$/) || [])[1];
+  const sug = tail === undefined ? [] : [...db.reqs.filter(x.seeReqAny).map(r => [r.id, r.title]), ...db.mats.filter(m => x.can('stock.view') && m.objs.some(o => x.allowed.includes(o))).map(m => [m.code, m.name])].filter(([a]) => a.startsWith(tail.toUpperCase()) && a !== tail.toUpperCase()).slice(0, 5);
+  const attach = e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    const go = img => x.send(ch, { text: '', file: { name: f.name, size: f.size, img } });
+    if (!f.type.startsWith('image/')) return go();
+    const u = URL.createObjectURL(f), i = new Image();
+    i.onload = () => { const k = Math.min(1, 320 / Math.max(i.width, i.height)), c = document.createElement('canvas'); c.width = Math.max(1, i.width * k); c.height = Math.max(1, i.height * k); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(u); go(c.toDataURL('image/jpeg', .7)); };
+    i.onerror = () => { URL.revokeObjectURL(u); go(); }; i.src = u;
+  };
+  const Row = ({ id, label, sub, lead }) => { const n = x.unread(id), on = id === ch; return html`<button type="button" onClick=${() => { setMq(''); setUi({ ch: id, chatOpen: true, draft: '' }); }} aria-current=${on} className=${'flex min-h-11 w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm ' + (on ? 'bg-slate-800 text-white' : 'hover:bg-slate-100')}>${lead}<span className="min-w-0 flex-1"><span className=${'block truncate ' + (n ? 'font-bold' : 'font-medium')}>${label}</span>${sub && html`<span className=${'block truncate text-[13px] ' + (on ? 'text-slate-300' : 'text-slate-600')}>${sub}</span>`}</span>${n > 0 && html`<span className="rounded-full bg-amber-500 px-2 text-[13px] font-bold text-slate-950">${n}</span>`}</button>`; };
+  return html`<div><${Head} t="Canlı çat" sub=${`${who(me).name} (${who(me).job}) kimi yazırsınız. Demo: komandanın cavabları avtomatikdir.`} />
+    <div className="card grid h-[calc(100dvh-190px)] min-h-[460px] overflow-hidden md:grid-cols-[260px_minmax(0,1fr)]">
+      <aside className=${'min-h-0 overflow-y-auto border-r border-slate-200 p-3 ' + (ui.chatOpen ? 'hidden md:block' : '')}><div className="mb-3 flex"><${Search} id="q-ch" v=${q} set=${setQ} ph="Kanal axtar" /></div>
+        <h2 className="px-2.5 pb-1 text-[13px] font-semibold text-slate-600">Kanallar</h2>${x.chans.filter(c => has(q, c.id, c.d)).map(c => html`<${Row} key=${c.id} id=${c.id} label=${c.id} lead=${html`<${Ic} n="Hash" s=${16} />`} />`)}
+        ${x.can('chat.dm') && html`<h2 className="px-2.5 pb-1 pt-4 text-[13px] font-semibold text-slate-600">Şəxsi mesajlar</h2>`}${PEOPLE.filter(p => x.can('chat.dm') && p.active && p.id !== me && has(q, p.name, p.job)).map(p => html`<${Row} key=${p.id} id=${dmId(me, p.id)} label=${p.name} sub=${p.job + (p.on ? ', onlayn' : ', oflayn')} lead=${html`<span className="relative"><${Av} id=${p.id} s=${32} /><span className=${'absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white ' + (p.on ? 'bg-emerald-600' : 'bg-slate-400')} /></span>`} />`)}</aside>
+      <section className=${'min-h-0 min-w-0 flex-col ' + (ui.chatOpen ? 'flex' : 'hidden md:flex')}>
+        <header className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-3 py-2"><${IBtn} n="ArrowLeft" label="Kanallara qayıt" cls="md:hidden" onClick=${() => setUi({ chatOpen: false })} /><div className="min-w-0 flex-1"><b className="block truncate">${isDm ? who(other).name : '#' + ch}</b><span className="block truncate text-[13px] text-slate-600">${isDm ? who(other).job : (CH.find(c => c.id === ch) || {}).d}</span></div><div className="flex w-full sm:w-52"><${Search} id="q-msg" v=${mq} set=${setMq} ph="Mesajlarda axtar" /></div></header>
+        <div ref=${end} className="min-h-0 flex-1 overflow-y-auto px-4 py-3" aria-live="polite">${!shown.length && html`<${Empty} t=${mq ? 'Uyğun mesaj tapılmadı.' : 'Hələ mesaj yoxdur. İlk mesajı siz yazın.'} />`}${shown.map(m => html`<div key=${m.id} className="flex gap-3 py-2"><${Av} id=${m.by} /><div className="min-w-0 flex-1"><p className="text-sm"><b className="font-semibold">${who(m.by).name}</b> <span className="text-[13px] text-slate-600">${who(m.by).job}, ${fdt(m.ts)}</span></p>${m.text && html`<p data-raw="1" className="mt-0.5 text-[15px] leading-relaxed [overflow-wrap:anywhere]"><${Rich} t=${m.text} x=${x} /></p>`}${m.file && html`<div className="mt-1 inline-block max-w-full rounded-md border border-slate-200 p-2 text-sm">${m.file.img && html`<img src=${m.file.img} alt=${m.file.name} className="mb-1.5 max-h-48 max-w-full rounded" />`}<span className="flex items-center gap-2 [overflow-wrap:anywhere]"><${Ic} n="Paperclip" s=${15} />${m.file.name + ' (' + num(m.file.size / 1024, 0) + ' KB)'}</span></div>`}</div></div>`)}${x.typing && x.typing.ch === ch && html`<p className="py-2 text-sm text-slate-600">${who(x.typing.by).name} yazır…</p>`}</div>
+        <div className="relative border-t border-slate-200 p-3">${sug.length > 0 && html`<div className="absolute bottom-full left-3 right-3 mb-1 rounded-md border border-slate-300 bg-white p-1 shadow-lg">${sug.map(([a, b]) => html`<button type="button" key=${a} onClick=${() => { setTxt(txt.replace(/#[A-Za-z]*-?\d*$/, '#' + a + ' ')); inp.current.focus(); }} className="flex min-h-10 w-full items-center gap-2 rounded px-2.5 text-left text-sm hover:bg-slate-100"><b>#${a}</b><span className="truncate text-slate-600">${b}</span></button>`)}</div>`}
+          ${!x.can(isDm ? 'chat.dm' : 'chat.send') ? html`<p className="py-2 text-center text-sm text-slate-600">Bu kanalda yazmaq icazəniz yoxdur.</p>` : html`<div className="flex items-end gap-1"><input ref=${file} id="chat-file" type="file" className="hidden" onChange=${attach} /><${IBtn} n="Paperclip" label="Fayl əlavə et" onClick=${() => file.current.click()} /><${IBtn} n="Hash" label="Sorğu və ya material istinadı" onClick=${() => { setTxt(txt + (txt && !txt.endsWith(' ') ? ' #' : '#')); inp.current.focus(); }} /><textarea ref=${inp} id="chat-text" rows="1" aria-label="Mesaj" className="inp max-h-32 flex-1 resize-none" placeholder="Mesaj yazın" value=${txt} onChange=${e => setTxt(e.target.value)} onKeyDown=${e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} /><${Btn} kind="main" icon="Send" aria-label="Göndər" onClick=${send}><span className="hidden sm:inline">Göndər</span><//></div>`}</div>
+      </section></div></div>`;
+}
+
+/* ---------- F. Hesabat ---------- */
+function Report({ x }) {
+  const { db, obj, ui, setUi } = x, k = ui.month || curMonth(db), [yy, mm] = k.split('-'), ids = objIds(obj, x), rows = ids.map(o => report(db, k, o)), t = total(rows), diff = t.budget - t.spent, R = Recharts;
+  const nowY = new Date().getFullYear(), years = []; for (let y = 2026; y <= Math.max(2027, nowY); y++) years.push(String(y));
+  const ms = [...new Set([...months(db), k])].sort().filter(m => m <= k).slice(-6).filter(m => ids.some(o => report(db, m, o).any));
+  const trend = ms.map(m => { const q = total(ids.map(o => report(db, m, o))); return { ad: tr(MON[+m.slice(5) - 1]), 'Yaradılan': q.made, 'Bağlanan': q.done, Plan: q.budget, Faktiki: q.spent }; });
+  const plan = obj === 'all' ? rows.map(r => ({ ad: pname(r.obj).split(' ')[0].replace('Ağ', 'Ağ Şəhər'), Plan: r.budget, Faktiki: r.spent })) : trend, pie = X_CAT.map((n, i) => ({ name: tr(n), value: t.x[i] }));
+  const kf = v => num(v / 1000, 0) + ({ az: ' min', en: 'k', ru: ' тыс.' })[LANG], ax = { tick: { fontSize: 13, fill: '#475569' }, axisLine: false, tickLine: false };
+  const csv = () => {
+    const n = v => String(Math.round(v * 100) / 100).replace('.', ','), title = `${MON[+mm - 1]} ${yy}`;
+    const L = [['Aylıq hesabat', title], ['Obyekt', obj === 'all' ? 'Bütün obyektlər' : pname(obj)], [], ['Obyekt', 'Büdcə (AZN)', 'Faktiki xərc (AZN)', 'Fərq (AZN)', ...X_CAT.map(c => c + ' (AZN)'), 'Yaradılan sorğu', 'Bağlanan sorğu', 'Tamamlanma %', 'Qeyd'],
+      ...rows.map(r => [pname(r.obj), n(r.budget), n(r.spent), n(r.budget - r.spent), ...r.x.map(n), r.made, r.done, r.prog, r.note]), ['Yekun', n(t.budget), n(t.spent), n(diff), ...t.x.map(n), t.made, t.done, t.prog, '']];
+    x.download(`hesabat-${k}${obj === 'all' ? '' : '-' + obj}.csv`, '\ufeff' + L.map(r => r.map(c0 => { const c = tr(String(c0)); return /[;"\n]/.test(c) ? '"' + String(c).replace(/"/g, '""') + '"' : c; }).join(';')).join('\r\n'));
+  };
+  const kp = [['Planlaşdırılan büdcə', azn(t.budget)], ['Faktiki xərc', azn(t.spent), t.budget ? Math.round(t.spent / t.budget * 100) + '% istifadə olunub' : ''], [diff >= 0 ? 'Qənaət' : 'Artıq xərc', azn(Math.abs(diff)), '', diff < 0], ['Bağlanan sorğular', t.done, t.made + ' yaradılıb'], ['Material sərfiyyatı', azn(t.x[0]), t.spent ? 'Xərcin ' + Math.round(t.x[0] / t.spent * 100) + '%-i' : '']];
+  return html`<div><div id="print-head" className="mb-4 border-b-2 border-slate-800 pb-2"><b>${`Aylıq hesabat: ${MON[+mm - 1]} ${yy}`}</b><br />${obj === 'all' ? 'Bütün obyektlər' : pname(obj)}. Hazırladı: ${who(x.me).name}, ${fd(today())}</div>
+    <div className="noprint"><${Head} t="Aylıq hesabat" sub=${`${MON[+mm - 1]} ${yy}, ${obj === 'all' ? 'bütün obyektlər' : pname(obj)}`}><${Btn} icon="FileSpreadsheet" hide=${!x.can('rep.out')} onClick=${csv}>CSV ixrac et<//><${Btn} kind="dark" icon="Printer" hide=${!x.can('rep.out')} onClick=${x.print}>Çap et / PDF<//><//>
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:flex"><div className="sm:w-40"><${Sel} id="rep-m" aria-label="Ay" value=${mm} onChange=${e => setUi({ month: yy + '-' + e.target.value })} opts=${MON.map((m, i) => [p2(i + 1), m])} /></div><div className="sm:w-28"><${Sel} id="rep-y" aria-label="İl" value=${yy} onChange=${e => setUi({ month: e.target.value + '-' + mm })} opts=${years} /></div><div className="col-span-2 sm:w-64"><${Sel} id="rep-o" aria-label="Obyekt" value=${obj} onChange=${e => x.setObj(e.target.value)} opts=${x.objOpts} /></div></div></div>
+    ${!t.any ? html`<${Card}><${Empty} t=${`${MON[+mm - 1]} ${yy} üçün məlumat yoxdur. Demo məlumat 2026-cı ilin Oktyabr, Noyabr və Dekabr aylarını əhatə edir.`} /><//>` : html`<div>
+      <div className="card print-kpi mb-4 grid grid-cols-2 gap-px overflow-hidden bg-slate-200! lg:grid-cols-5">${kp.map(([l, v, s, bad], i) => html`<div key=${l} className=${'bg-white p-4 ' + (i === 4 ? 'col-span-2 lg:col-span-1' : '')}><span className="block text-sm text-slate-600">${l}</span><b className=${'mt-1 block text-xl ' + (bad ? 'text-red-700' : '')}>${v}</b><span className="text-[13px] text-slate-600">${s}</span></div>`)}</div>
+      <div className="print-grid mb-4 grid gap-4 lg:grid-cols-2">
+        <${Card} title=${obj === 'all' ? 'Obyektlər üzrə plan və faktiki xərc, ₼' : 'Aylar üzrə plan və faktiki xərc, ₼'}><div className="h-72 px-2 py-3"><${R.ResponsiveContainer}><${R.BarChart} data=${plan} barGap=${3}><${R.CartesianGrid} vertical=${false} stroke="#E2E8F0" /><${R.XAxis} dataKey="ad" ...${ax} /><${R.YAxis} width=${64} tickFormatter=${kf} ...${ax} /><${R.Tooltip} formatter=${v => azn(v)} /><${R.Legend} /><${R.Bar} dataKey="Plan" name=${tr('Plan')} fill="#94A3B8" radius=${[3, 3, 0, 0]} isAnimationActive=${false} /><${R.Bar} dataKey="Faktiki" name=${tr('Faktiki')} fill="#F59E0B" radius=${[3, 3, 0, 0]} isAnimationActive=${false} /><//><//></div><//>
+        <${Card} title="Xərclərin bölgüsü"><div className="grid items-center gap-2 p-3 sm:grid-cols-[190px_minmax(0,1fr)]"><div className="h-52"><${R.ResponsiveContainer}><${R.PieChart}><${R.Pie} data=${pie} dataKey="value" innerRadius=${52} outerRadius=${86} paddingAngle=${1} isAnimationActive=${false}>${pie.map((_, i) => html`<${R.Cell} key=${i} fill=${X_COL[i]} />`)}<//><${R.Tooltip} formatter=${v => azn(v)} /><//><//></div><ul className="text-sm">${pie.map((p, i) => html`<li key=${p.name} className="flex items-center gap-2 border-b border-slate-100 py-2"><span className="h-3 w-3 shrink-0 rounded-sm" style=${{ background: X_COL[i] }} /><span className="flex-1">${p.name}</span><b>${azn(p.value)}</b><span className="w-10 text-right text-slate-600">${t.spent ? Math.round(p.value / t.spent * 100) : 0}%</span></li>`)}</ul></div><//>
+        <${Card} title="Sorğuların sayı və icrası" cls="print-wide lg:col-span-2"><div className="h-64 px-2 py-3"><${R.ResponsiveContainer}><${R.LineChart} data=${trend} margin=${{ left: 0, right: 28, top: 8 }}><${R.CartesianGrid} vertical=${false} stroke="#E2E8F0" /><${R.XAxis} dataKey="ad" padding=${{ left: 30, right: 30 }} ...${ax} /><${R.YAxis} width=${36} allowDecimals=${false} ...${ax} /><${R.Tooltip} /><${R.Legend} /><${R.Line} dataKey="Yaradılan" name=${tr('Yaradılan')} stroke="#1E293B" strokeWidth=${2.5} dot=${{ r: 4 }} isAnimationActive=${false} /><${R.Line} dataKey="Bağlanan" name=${tr('Bağlanan')} stroke="#F59E0B" strokeWidth=${2.5} dot=${{ r: 4 }} isAnimationActive=${false} /><//><//></div><//>
+      </div>
+      <${Card} title="Yekun xülasə"><div className="overflow-x-auto"><table className="w-full"><thead><tr className="border-b border-slate-200 bg-slate-50">${['Obyekt', 'Büdcə', 'Xərc', 'Fərq', 'Tamamlanma', 'Qeyd'].map((h, i) => html`<th key=${h} className=${'th ' + (i > 0 && i < 4 ? 'text-right!' : '')}>${h}</th>`)}</tr></thead><tbody className="divide-y divide-slate-200">${rows.map(r => html`<tr key=${r.obj}><td className="td font-medium">${pname(r.obj)}</td><td className="td whitespace-nowrap text-right">${azn(r.budget)}</td><td className="td whitespace-nowrap text-right">${azn(r.spent)}</td><td className=${'td whitespace-nowrap text-right font-semibold ' + (r.budget < r.spent ? 'text-red-700' : 'text-emerald-800')}>${azn(r.budget - r.spent)}</td><td className="td"><span className="flex min-w-28 items-center gap-2"><${Bar} v=${r.prog} />${r.prog}%</span></td><td className="td">${r.note || '–'}</td></tr>`)}${rows.length > 1 && html`<tr className="bg-slate-50 font-semibold"><td className="td">Yekun</td><td className="td whitespace-nowrap text-right">${azn(t.budget)}</td><td className="td whitespace-nowrap text-right">${azn(t.spent)}</td><td className="td whitespace-nowrap text-right">${azn(diff)}</td><td className="td">${t.prog + '% (orta)'}</td><td className="td"></td></tr>`}</tbody></table></div><p className="border-t border-slate-200 px-4 py-2.5 text-[13px] text-slate-600">Obyektə buraxılan material həmin ayın xərcinə avtomatik əlavə olunur. İlkin rəqəmlər nümunədir.</p><//></div>`}</div>`;
+}
+
+/* ---------- G. Tənzimləmələr ---------- */
+const Lang = ({ x }) => html`<div className="flex flex-wrap gap-2" role="group" aria-label="Dil">${LANGS.map(([k, l]) => html`<button type="button" key=${k} data-raw="1" lang=${k} aria-pressed=${LANG === k} onClick=${() => x.setLang(k)} className=${'inline-flex min-h-11 items-center gap-2 rounded-md border px-4 text-sm font-semibold ' + (LANG === k ? 'border-slate-800 bg-slate-800 text-white' : 'border-slate-300 bg-white hover:bg-slate-50')}>${LANG === k && html`<${Ic} n="Check" s=${16} />`}${l}</button>`)}</div>`;
+const LocalNote = () => html`<p className="flex gap-2 rounded-md bg-amber-50 px-3 py-2.5 text-[13px] text-amber-950"><${Ic} n="Info" s=${17} c="mt-0.5" /><span>İşçi hesabları hələlik yalnız bu brauzerdə saxlanır. İşçinin öz cihazından girməsi üçün server lazımdır.</span></p>`;
+function MyPw({ x }) {
+  const [f, setF] = useState({ a: '', b: '', c: '' }), [e, setE] = useState({}), [busy, setBusy] = useState(false), on = k => ev => { setF({ ...f, [k]: ev.target.value }); setE({}); };
+  const go = async ev => {
+    ev.preventDefault(); if (busy) return;
+    if (f.b.length < 8) return setE({ b: 'Parol ən azı 8 simvol olmalıdır.' }); if (f.b !== f.c) return setE({ c: 'Parollar eyni deyil.' });
+    setBusy(true); const u = who(x.me);
+    try { if (await hashPw(f.a, u.salt) !== u.hash) return setE({ a: 'Hazırkı parol yanlışdır.' }); const n = { ...u }; await setPw(n, f.b); x.putUser(n); setF({ a: '', b: '', c: '' }); x.say('Parol dəyişdirildi.'); } finally { setBusy(false); }
+  };
+  return html`<form onSubmit=${go} className="grid max-w-sm gap-3"><${Fld} l="Hazırkı parol" err=${e.a}><input id="pw-a" type="password" autoComplete="current-password" className="inp" value=${f.a} onChange=${on('a')} /><//><${Fld} l="Yeni parol" err=${e.b} hint="Ən azı 8 simvol."><input id="pw-b" type="password" autoComplete="new-password" className="inp" value=${f.b} onChange=${on('b')} /><//><${Fld} l="Parolu təkrar yazın" err=${e.c}><input id="pw-c" type="password" autoComplete="new-password" className="inp" value=${f.c} onChange=${on('c')} /><//><div><${Btn} type="submit" kind="dark" dim=${busy}>Parolu dəyiş<//></div></form>`;
+}
+function Settings({ x }) {
+  const u = who(x.me), edit = p => x.setModal({ t: 'user', f: p ? { id: p.id, name: p.name, job: p.job, role: p.role, login: p.login || '', pw: '', projects: p.projects, active: p.active, admin: p.admin, perms: p.perms, own: !!p.own } : { name: '', job: '', role: 'wk', login: '', pw: '', projects: x.obj === 'all' ? [] : [x.obj], active: true, perms: rolePerms('wk'), own: true } });
+  return html`<div><${Head} t="Tənzimləmələr" /><div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+    <${Card} title="Platformanın dili"><div className="p-4"><${Lang} x=${x} /><p className="mt-3 max-w-[70ch] text-sm text-slate-600">Menyu, düymə və statuslar seçdiyiniz dildə görünür. İşçilərin yazdığı mətnlər yazıldığı dildə qalır.</p></div><//>
+    ${u.admin && html`<${Card} title="Hesablar və layihə icazələri" right=${html`<${Btn} kind="main" icon="UserPlus" onClick=${() => edit()}>Yeni istifadəçi<//>`}><div className="p-4 pb-2"><${LocalNote} /></div><ul className="divide-y divide-slate-200">${PEOPLE.map(p => { const has = p.hash || p.admin, st = !p.active ? 'Bloklanıb' : has ? 'Aktiv' : 'Hesab verilməyib'; return html`<li key=${p.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3"><${Av} id=${p.id} /><div className="min-w-0 flex-1 basis-48"><b className="block text-sm font-semibold">${p.name}</b><span className="block text-[13px] text-slate-600">${p.admin ? 'Administrator' : RL[p.role]}</span>${p.login && html`<span className="block text-[13px] text-slate-600">${'İstifadəçi adı: ' + p.login}</span>`}</div><div className="min-w-0 flex-1 basis-56 text-[13px] text-slate-700">${p.admin || p.projects.length === ALLP.length ? 'Bütün layihələr' : p.projects.map(pname).join(', ')}${!p.admin && html`<span className="block text-slate-600">${`${p.perms.length} / ${ALLPERM.length} icazə`}${isCustom(p) && html`<span>, <b className="font-semibold text-amber-800">Fərdi icazələr</b></span>`}${p.own && html`<span>, <span>Yalnız öz işləri</span></span>`}</span>`}</div><span className=${'rounded px-2 py-0.5 text-[13px] font-medium ' + (!p.active ? 'bg-red-100 text-red-800' : has ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-100 text-slate-700')}>${st}</span><${Btn} icon=${has ? 'Pencil' : 'KeyRound'} onClick=${() => edit(p)}>${has ? 'Redaktə et' : 'Hesab ver'}<//></li>`; })}</ul><//>`}
+    ${u.admin && html`<${Card} title="Rolların təsnifatı"><p className="px-4 pt-3 text-sm text-slate-600">Yeni istifadəçiyə rol seçəndə bu icazələr verilir. İstifadəçi idarəetməsi yalnız administratordadır.</p><div className="mt-2 overflow-x-auto"><table className="w-full"><thead><tr className="border-b border-slate-200 bg-slate-50"><th className="th">Rol</th>${PERM.map(g => html`<th key=${g[0]} className="th">${g[1]}</th>`)}</tr></thead><tbody className="divide-y divide-slate-200">${Object.keys(ROLE).map(k => { const ps = rolePerms(k); return html`<tr key=${k}><td className="td whitespace-nowrap font-medium">${RL[k]}${ROLE[k][2] && html`<span className="block text-[13px] font-normal text-slate-600">Yalnız öz işləri</span>`}</td>${PERM.map(g => { const n = g[2].filter(q => ps.includes(q[0])).length, l = !n ? 'Yoxdur' : n === g[2].length ? 'Tam' : n === 1 && ps.includes(g[2][0][0]) ? 'Baxış' : 'Qismən'; return html`<td key=${g[0]} className="td" title=${g[2].filter(q => ps.includes(q[0])).map(q => tr(q[1])).join(', ')}><span className=${'whitespace-nowrap rounded px-2 py-0.5 text-[13px] ' + ({ 'Yoxdur': 'text-slate-500', 'Baxış': 'bg-slate-100 text-slate-700', 'Qismən': 'bg-amber-100 text-amber-900', 'Tam': 'bg-emerald-100 text-emerald-900' })[l]}>${l}</span></td>`; })}</tr>`; })}</tbody></table></div><//>`}
+    <${Card} title="Hesabım" right=${html`<${Btn} icon="LogOut" onClick=${x.logout}>Çıxış<//>`}><div className="grid gap-5 p-4 md:grid-cols-2"><div className="flex items-start gap-3"><${Av} id=${x.me} s=${48} /><div><b className="block text-lg font-semibold">${u.name}</b><span className="block text-sm text-slate-600">${u.admin ? 'Administrator' : RL[u.role]}</span><span className="mt-2 block text-sm">${x.allowed.length === ALLP.length ? 'Bütün layihələr' : x.allowed.map(pname).join(', ')}</span></div></div>${u.hash ? html`<${MyPw} x=${x} />` : html`<p className="text-sm text-slate-600">Administratorun parolu saytın kodunda təyin olunub və buradan dəyişmir.</p>`}</div><//>
+  </div></div>`;
+}
+/* ---------- Giriş ekranı ---------- */
+function Login({ setLang, enter }) {
+  const [f, setF] = useState({ login: '', pw: '' }), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [show, setShow] = useState(false);
+  const on = k => ev => { setF({ ...f, [k]: ev.target.value }); setErr(''); };
+  const go = async ev => {
+    ev.preventDefault(); if (busy) return; const login = f.login.trim().toLowerCase();
+    if (!window.crypto || !crypto.subtle) return setErr('Bu brauzer parolu qorumağı dəstəkləmir. Səhifəni https ünvanından açın.');
+    setBusy(true);
+    try {
+      const adm = login === ADMIN.login, u = adm ? AUTH.users[0] : AUTH.users.find(q => q.login === login && q.hash), ref = adm ? ADMIN : u, h = await hashPw(f.pw, ref ? ref.salt : 'x');
+      if (!u || h !== ref.hash) return setErr('İstifadəçi adı və ya parol yanlışdır.');
+      if (!u.active) return setErr('Bu hesab bloklanıb. Administratora müraciət edin.');
+      saveAuth({ ...AUTH, session: u.id }); enter(u.id);
+    } finally { setBusy(false); }
+  };
+  return html`<div className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]"><section className="flex flex-col justify-between gap-6 bg-slate-900 p-6 text-white sm:p-10"><div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-md bg-amber-500 text-slate-950"><${Ic} n="HardHat" s=${23} /></span><b className="text-lg font-semibold">Tikinti idarəetmə platforması</b></div><div className="hidden grid-cols-3 items-end gap-4 lg:grid">${PROJ.map((p, i) => html`<div key=${p.id}><${Building} p=${p} v=${[68, 42, 86][i]} /><span className="mt-2 block text-center text-sm text-slate-300">${p.name}</span></div>`)}</div><span className="hidden lg:block" /></section>
+    <section className="flex items-center justify-center bg-white px-5 py-8"><form onSubmit=${go} className="grid w-full max-w-sm gap-4"><${Lang} x=${{ setLang }} /><div><h1 className="text-2xl font-bold tracking-tight">Platformaya giriş</h1><p className="mt-1 text-sm text-slate-600">Hesabınızı administrator verir.</p></div>
+      <${Fld} l="İstifadəçi adı"><input id="l-login" autoComplete="username" autoCapitalize="none" spellCheck="false" className="inp" value=${f.login} onChange=${on('login')} /><//>
+      <div className="flex items-end gap-1"><div className="flex-1"><${Fld} l="Parol"><input id="l-pw" type=${show ? 'text' : 'password'} autoComplete="current-password" className="inp" value=${f.pw} onChange=${on('pw')} /><//></div><${IBtn} n=${show ? 'EyeOff' : 'Eye'} label=${show ? 'Parolu gizlət' : 'Parolu göstər'} onClick=${() => setShow(!show)} /></div>
+      ${err && html`<p role="alert" className="text-sm font-medium text-red-700">${err}</p>`}<${Btn} type="submit" kind="main" dim=${busy}>Daxil ol<//></form></section></div>`;
+}
+
+/* ---------- Modallar ---------- */
+function Modals({ x }) {
+  const m = x.modal; if (!m) return null;
+  const { db } = x, close = () => x.setModal(null), f = m.f || {}, set = o => x.setModal({ ...m, f: { ...f, ...o }, e: {} }), e = m.e || {}, on = k => ev => set({ [k]: ev.target.value });
+  const objs = PROJ.filter(p => x.allowed.includes(p.id)).map(p => [p.id, p.name]), mats = db.mats.filter(q => q.objs.some(o => x.allowed.includes(o)) || q.code === f.code).map(q => [q.code, `${q.code}, ${q.name} (${num(q.qty)} ${q.unit})`]), pos = v => { const n = +String(v).replace(',', '.'); return String(v).trim() !== '' && isFinite(n) ? n : NaN; };
+  const bad = o => { const q = Object.fromEntries(Object.entries(o).filter(([, v]) => v)); if (Object.keys(q).length) { x.setModal({ ...m, e: q }); return true; } };
+  const G = ({ children }) => children;
+  if (m.t === 'ask') return html`<${Modal} title=${m.title} close=${close} foot=${html`<${Btn} onClick=${close}>Ləğv et<//><${Btn} kind="red" onClick=${() => { close(); x[m.run](m.id); }}>${m.yes}<//>`}><p>${m.text}</p><//>`;
+  if (m.t === 'info') return html`<${Modal} title=${m.title} close=${close} foot=${html`<${Btn} kind="main" onClick=${close}>Aydındır<//>`}><p>${m.text}</p><//>`;
+  if (m.t === 'cred') return html`<${Modal} title="Giriş məlumatı" close=${close} foot=${html`<${Btn} icon="Copy" onClick=${async () => { try { await navigator.clipboard.writeText(m.text); x.say('Kopyalandı.'); } catch (er) { x.say('Kopyalamaq alınmadı. Mətni seçib özünüz kopyalayın.', true); } }}>Kopyala<//><${Btn} kind="main" onClick=${close}>Aydındır<//>`}><p className="mb-3 text-sm">Bu parol yalnız indi görünür. Kopyalayıb işçiyə göndərin.</p><pre data-raw="1" className="whitespace-pre-wrap rounded-md bg-slate-100 p-3 text-sm select-all [overflow-wrap:anywhere]">${m.text}</pre><//>`;
+  if (m.t === 'user') {
+    const old = f.id && who(f.id), go = async () => {
+      if (f.admin) { if (bad({ name: !f.name.trim() && 'Ad və soyadı yazın.' })) return; x.putUser({ ...old, name: f.name.trim() }); x.say('İstifadəçi yadda saxlandı.'); return close(); }
+      const login = f.login.trim().toLowerCase(), need = !old || !old.hash;
+      if (bad({ name: !f.name.trim() && 'Ad və soyadı yazın.', login: !okLogin(login) ? 'Ən azı 3 simvol: latın hərfləri, rəqəm, nöqtə, defis.' : (login === ADMIN.login || PEOPLE.some(p => p.login === login && p.id !== f.id)) && 'Bu istifadəçi adı artıq var.', pw: (need || f.pw) && f.pw.length < 8 && 'Parol ən azı 8 simvol olmalıdır.', projects: !f.projects.length && 'Ən azı bir layihə seçin.', perms: !f.perms.length && 'Ən azı bir icazə seçin.' })) return;
+      const u = { col: COLS[PEOPLE.length % COLS.length], on: true, ...(old || { id: 'u' + uid() }), name: f.name.trim(), job: f.job.trim() || RL[f.role], role: f.role, login, projects: f.projects, active: f.active, perms: ALLPERM.filter(q => f.perms.includes(q)), own: f.own };
+      if (f.pw) await setPw(u, f.pw);
+      x.putUser(u); x.say('İstifadəçi yadda saxlandı.');
+      f.pw ? x.setModal({ t: 'cred', text: `${tr('İstifadəçi adı')}: ${login}\n${tr('Parol')}: ${f.pw}${location.protocol === 'https:' && !window.claude ? '\n' + location.origin + location.pathname : ''}` }) : close();
+    };
+    const flip = (g, k, onn) => { const v = g[2][0][0], solo = k === 'money'; let p = f.perms.filter(q => q !== k); if (onn) p = [...p, k, ...(solo || p.includes(v) || k === v ? [] : [v])]; else if (k === v) p = p.filter(q => q === 'money' || !g[2].some(z => z[0] === q)); set({ perms: p }); };
+    if (f.admin) return html`<${Modal} title="İstifadəçini redaktə et" close=${close} foot=${html`<${Btn} onClick=${close}>Ləğv et<//><${Btn} kind="main" onClick=${go}>Yadda saxla<//>`}><${Fld} l="Ad və soyad" err=${e.name}><input id="u-name" className="inp" value=${f.name} onChange=${on('name')} /><//><p className="mt-3 text-sm text-slate-600">Administrator bütün layihələri görür.</p><//>`;
+    return html`<${Modal} wide title=${f.id ? 'İstifadəçini redaktə et' : 'Yeni istifadəçi'} close=${close} foot=${html`<${Btn} onClick=${close}>Ləğv et<//><${Btn} kind="main" onClick=${go}>Yadda saxla<//>`}><div className="grid gap-3 sm:grid-cols-2"><${Fld} l="Ad və soyad" err=${e.name}><input id="u-name" className="inp" value=${f.name} onChange=${on('name')} /><//><${Fld} l="Vəzifə"><input id="u-job" className="inp" value=${f.job} onChange=${on('job')} /><//>
+      <${Fld} l="İstifadəçi adı" err=${e.login}><input id="u-login" autoComplete="off" autoCapitalize="none" spellCheck="false" className="inp" value=${f.login} onChange=${on('login')} /><//><${Fld} l="İcazə rolu"><${Sel} id="u-role" value=${f.role} onChange=${ev => set({ role: ev.target.value, perms: rolePerms(ev.target.value), own: !!ROLE[ev.target.value][2] })} opts=${Object.entries(RL)} /><//>
+      <div className="sm:col-span-2"><div className="flex items-start gap-2"><div className="flex-1"><${Fld} l=${old && old.hash ? 'Yeni parol' : 'Parol'} err=${e.pw} hint=${old && old.hash ? 'Boş saxlasanız, parol dəyişmir.' : 'Ən azı 8 simvol.'}><input id="u-pw" autoComplete="off" spellCheck="false" className="inp" value=${f.pw} onChange=${on('pw')} /><//></div><${Btn} cls="mt-6" onClick=${() => set({ pw: genPw() })}>Parol yarat<//></div></div>
+      <fieldset className="sm:col-span-2"><legend className="mb-1 text-sm font-medium text-slate-700">Girə biləcəyi layihələr</legend>${PROJ.map(p => html`<label key=${p.id} className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" id=${'u-p-' + p.id} className="h-5 w-5 accent-slate-800" checked=${f.projects.includes(p.id)} onChange=${ev => set({ projects: ev.target.checked ? [...f.projects, p.id] : f.projects.filter(q => q !== p.id) })} />${p.name}</label>`)}${e.projects && html`<span className="text-[13px] text-red-700">${e.projects}</span>`}</fieldset>
+      <fieldset className="border-t border-slate-200 pt-3 sm:col-span-2"><legend className="sr-only">İcazələr</legend><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">İcazələr</h3>${isCustom(f) && html`<button type="button" className="min-h-10 text-sm font-semibold text-sky-800" onClick=${() => set({ perms: rolePerms(f.role), own: !!ROLE[f.role][2] })}>Rolun icazələrini bərpa et</button>`}</div><p className="mb-2 text-[13px] text-slate-600">Rol seçəndə hazır icazələr yazılır. Aşağıda hər birini ayrıca dəyişə bilərsiniz.</p>
+        <label className="mb-2 flex min-h-11 items-center gap-3 rounded-md bg-slate-50 px-3 text-sm"><input type="checkbox" id="u-own" className="h-5 w-5 accent-slate-800" checked=${f.own} onChange=${ev => set({ own: ev.target.checked })} /><span>Yalnız özünə aid tapşırıq və sorğuları görsün</span></label>
+        <div className="grid gap-x-5 gap-y-3 sm:grid-cols-2">${PERM.map(g => html`<div key=${g[0]}><h4 className="border-b border-slate-200 pb-1 text-sm font-semibold">${g[1]}</h4>${g[2].map(([k, l]) => html`<label key=${k} className="flex min-h-10 items-center gap-3 text-sm"><input type="checkbox" id=${'u-c-' + k.replace('.', '-')} className="h-5 w-5 shrink-0 accent-slate-800" checked=${f.perms.includes(k)} onChange=${ev => flip(g, k, ev.target.checked)} /><span>${l}</span></label>`)}</div>`)}</div>${e.perms && html`<span className="text-[13px] text-red-700">${e.perms}</span>`}</fieldset><label className="flex min-h-11 items-center gap-3 border-t border-slate-200 pt-2 text-sm font-medium sm:col-span-2"><input type="checkbox" id="u-active" className="h-5 w-5 accent-slate-800" checked=${f.active} onChange=${ev => set({ active: ev.target.checked })} /><span>Hesab aktivdir</span></label></div><//>`;
+  }
+  if (m.t === 'task') {
+    const go = () => { if (bad({ title: !f.title.trim() && 'İşin adını yazın.', due: !f.due && 'Tarix seçin.' })) return; x.saveTask({ ...f, title: f.title.trim() }); close(); };
+    return html`<${Modal} title=${f.id ? 'Tapşırığı redaktə et' : 'Yeni tapşırıq'} close=${close} foot=${html`<${Btn} onClick=${close}>Ləğv et<//><${Btn} kind="main" onClick=${go}>Yadda saxla<//>`}><div className="grid gap-3 sm:grid-cols-2"><div className="sm:col-span-2"><${Fld} l="İşin adı" err=${e.title}><input id="t-title" className="inp" value=${f.title} onChange=${on('title')} /><//></div>
+      <${Fld} l="Obyekt"><${Sel} id="t-obj" value=${f.obj} onChange=${on('obj')} opts=${objs} /><//><${Fld} l="Kateqoriya"><${Sel} id="t-cat" value=${f.cat} onChange=${on('cat')} opts=${T_CAT} /><//><${Fld} l="Məsul şəxs"><${Sel} id="t-by" value=${f.by} onChange=${on('by')} opts=${PEOPLE.filter(p => p.id === f.by || (p.active && (p.admin || p.projects.includes(f.obj)))).map(p => [p.id, p.name])} /><//><${Fld} l="Son tarix" err=${e.due}><input id="t-due" type="date" className="inp" value=${f.due} onChange=${on('due')} /><//><${Fld} l="Prioritet"><${Sel} id="t-pri" value=${f.pri} onChange=${on('pri')} opts=${PRI} /><//><${Fld} l="Status"><${Sel} id="t-st" value=${f.st} onChange=${on('st')} opts=${T_ST} /><//></div><//>`;
+  }
+  if (m.t === 'mat') {
+    const go = () => { const q = pos(f.qty), mn = pos(f.min), pr = pos(f.price); if (bad({ name: !f.name.trim() && 'Materialın adını yazın.', qty: !(q >= 0) && 'Düzgün miqdar yazın.', min: !(mn >= 0) && 'Düzgün limit yazın.', price: !(pr >= 0) && 'Düzgün qiymət yazın.' })) return; x.addMat({ ...f, name: f.name.trim(), qty: q, min: mn, price: pr }); close(); };
+    return html`<${Modal} title="Yeni material" close=${close} foot=${html`<${Btn} onClick=${close}>Ləğv et<//><${Btn} kind="main" onClick=${go}>Əlavə et<//>`}><div className="grid gap-3 sm:grid-cols-2"><div className="sm:col-span-2"><${Fld} l="Materialın adı" err=${e.name}><input id="m-name" className="inp" value=${f.name} onChange=${on('name')} /><//></div><${Fld} l="Kateqoriya"><${Sel} id="m-cat" value=${f.cat} onChange=${on('cat')} opts=${M_CAT} /><//><${Fld} l="Ölçü vahidi"><${Sel} id="m-unit" value=${f.unit} onChange=${on('unit')} opts=${UNITS} /><//><${Fld} l="İlkin qalıq" err=${e.qty}><input id="m-qty" inputMode="decimal" className="inp" value=${f.qty} onChange=${on('qty')} /><//><${Fld} l="Minimum limit" err=${e.min}><input id="m-min" inputMode="decimal" className="inp" value=${f.min} onChange=${on('min')} /><//><${Fld} l="Vahid qiyməti, ₼" err=${e.price}><input id="m-price" inputMode="decimal" className="inp" value=${f.price} onChange=${on('price')} /><//></div><//>`;
+  }
+  if (m.t === 'move') {
+    const mt = db.mats.find(q => q.code === f.code), out = f.type === 'Məxaric', q = pos(f.qty), after = mt && q > 0 ? +(mt.qty + (out ? -q : q)).toFixed(3) : null;
+    const go = () => { if (bad({ qty: !(q > 0) ? 'Sıfırdan böyük miqdar yazın.' : out && q > mt.qty ? `Anbarda cəmi ${num(mt.qty)} ${mt.unit} var.` : '' })) return; x.addMove({ ...f, qty: q }); };
+    return html`<${Modal} title="Mədaxil / Məxaric" close=${close} foot=${html`<${Btn} onClick=${close}>Ləğv et<//><${Btn} kind="main" onClick=${go}>${out ? 'Obyektə burax' : 'Anbara qəbul et'}<//>`}><div className="grid gap-3">${f.req && html`<p className="rounded-md bg-sky-50 px-3 py-2 text-sm">${f.req} sorğusu üzrə buraxılış. Yadda saxlananda sorğu “İcrada” olacaq.</p>`}<div className="grid grid-cols-2 gap-2">${['Mədaxil', 'Məxaric'].map(v => html`<button type="button" key=${v} disabled=${(!!f.req && v === 'Mədaxil') || !x.can(v === 'Mədaxil' ? 'stock.in' : 'stock.out')} aria-pressed=${f.type === v} onClick=${() => set({ type: v })} className=${'inline-flex min-h-11 items-center justify-center gap-2 rounded-md border text-sm font-semibold disabled:opacity-40 ' + (f.type === v ? 'border-slate-800 bg-slate-800 text-white' : 'border-slate-300')}><${Ic} n=${v === 'Mədaxil' ? 'PackagePlus' : 'PackageMinus'} />${v}</button>`)}</div>
+      <${Fld} l="Material"><${Sel} id="v-code" disabled=${!!f.req} value=${f.code} onChange=${on('code')} opts=${mats} /><//><${Fld} l=${`Miqdar, ${mt ? mt.unit : ''}`} err=${e.qty} hint=${after !== null && after >= 0 ? `Əməliyyatdan sonra qalıq: ${num(after)} ${mt.unit}` : `Hazırkı qalıq: ${mt ? num(mt.qty) + ' ' + mt.unit : ''}`}><input id="v-qty" inputMode="decimal" className="inp" value=${f.qty} onChange=${on('qty')} /><//>${out && html`<${Fld} l="Obyekt"><${Sel} id="v-obj" disabled=${!!f.req} value=${f.obj} onChange=${on('obj')} opts=${objs} /><//>`}<${Fld} l=${out ? 'Qeyd' : 'Qaimə nömrəsi və ya qeyd'}><input id="v-note" className="inp" value=${f.note} onChange=${on('note')} /><//></div><//>`;
+  }
+  if (m.t === 'newreq') {
+    const isM = f.type === 'Material tələbi', q = pos(f.qty), mt = db.mats.find(z => z.code === f.code);
+    const go = () => { if (bad({ title: !f.title.trim() && 'Başlıq yazın.', need: !f.need && 'Tarix seçin.', qty: isM && !(q > 0) && 'Sıfırdan böyük miqdar yazın.' })) return; x.addReq({ title: f.title.trim(), obj: f.obj, type: f.type, pri: f.pri, need: f.need, desc: f.desc.trim(), ...(isM ? { code: f.code, qty: q } : {}) }); };
+    return html`<${Modal} title="Yeni sorğu yarat" close=${close} foot=${html`<${Btn} onClick=${close}>Ləğv et<//><${Btn} kind="main" onClick=${go}>Sorğunu göndər<//>`}><div className="grid gap-3 sm:grid-cols-2"><div className="sm:col-span-2"><${Fld} l="Başlıq" err=${e.title}><input id="r-title" className="inp" value=${f.title} onChange=${on('title')} /><//></div><${Fld} l="Obyekt"><${Sel} id="r-obj" value=${f.obj} onChange=${on('obj')} opts=${objs} /><//><${Fld} l="Sorğu növü"><${Sel} id="r-type" value=${f.type} onChange=${on('type')} opts=${R_TYPE} /><//><${Fld} l="Prioritet"><${Sel} id="r-pri" value=${f.pri} onChange=${on('pri')} opts=${PRI} /><//><${Fld} l="İstənilən tarix" err=${e.need}><input id="r-need" type="date" className="inp" value=${f.need} onChange=${on('need')} /><//>${isM && html`<${React.Fragment}><${Fld} l="Material"><${Sel} id="r-code" value=${f.code} onChange=${on('code')} opts=${mats} /><//><${Fld} l=${`Miqdar, ${mt.unit}`} err=${e.qty} hint=${q > mt.qty ? 'Anbarda bu qədər yoxdur, əvvəlcə mədaxil lazım olacaq.' : ''}><input id="r-qty" inputMode="decimal" className="inp" value=${f.qty} onChange=${on('qty')} /><//><//>`}<div className="sm:col-span-2"><${Fld} l="Təsvir"><textarea id="r-desc" rows="3" className="inp" value=${f.desc} onChange=${on('desc')} /><//></div></div><//>`;
+  }
+  if (m.t === 'req') {
+    const r = db.reqs.find(q => q.id === m.id); if (!r || !x.seeReqAny(r)) return null;
+    const mt = r.code && db.mats.find(q => q.code === r.code), i = R_ST.indexOf(r.st), say = () => { const t = (f.note || '').trim(); if (!t) return; x.addNote(r.id, t); set({ note: '' }); };
+    const issue = r.st === 'Təsdiqlənib' && mt && !r.issued && x.can('stock.out');
+    return html`<${Modal} wide title=${r.id + ': ' + r.title} close=${close} foot=${NEXT[r.st].some(q => x.can(reqPerm(r, q))) || issue ? html`${NEXT[r.st].slice().reverse().map(s => html`<${Btn} key=${s} kind=${s === 'İmtina edilib' ? 'red' : issue ? 'plain' : 'main'} hide=${!x.can(reqPerm(r, s))} onClick=${() => x.moveReq(r.id, s)}>${ACT[s]}<//>`)}${issue && html`<${Btn} kind="main" icon="PackageMinus" onClick=${() => x.newMove({ type: 'Məxaric', code: r.code, qty: String(r.qty).replace('.', ','), obj: r.obj, note: r.title, req: r.id })}>Anbardan burax<//>`}` : null}>
+      <ol className="mb-4 flex flex-wrap gap-x-2 gap-y-1 text-sm">${(r.st === 'İmtina edilib' ? ['Gözləyir', 'İmtina edilib'] : R_ST.slice(0, 4)).map((s, n) => html`<li key=${s} className="flex items-center gap-2">${n > 0 && html`<${Ic} n="ChevronRight" s=${15} c="text-slate-400" />`}<span className=${s === r.st ? 'rounded bg-slate-800 px-2 py-0.5 font-semibold text-white' : n < i ? 'font-medium' : 'text-slate-500'}>${s}</span></li>`)}</ol>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3">${[['Obyekt', pname(r.obj)], ['Növ', r.type], ['Prioritet', html`<${Tag} t=${r.pri} />`], ['İstənilən tarix', fd(r.need)], ['Yaradan', who(r.by).name], ['Yaradılıb', fdt(r.ts)], ...(mt ? [['Material', mt.name], ['Tələb olunan', `${num(r.qty)} ${tr(mt.unit)}`], ['Anbarda', html`<span className=${mt.qty < r.qty && !r.issued ? 'font-semibold text-red-700' : ''}>${num(mt.qty) + ' ' + tr(mt.unit) + (r.issued ? ' (buraxılıb)' : '')}</span>`]] : [])].map(([a, b]) => html`<div key=${a}><dt className="text-[13px] text-slate-600">${a}</dt><dd className="font-medium">${b}</dd></div>`)}</dl>
+      ${r.desc && html`<p className="mt-4 whitespace-pre-wrap rounded-md bg-slate-50 p-3 text-sm [overflow-wrap:anywhere]">${r.desc}</p>`}
+      ${NEXT[r.st].length > 0 && html`<p className="mt-3 text-[13px] text-slate-600">${`Növbəti addım: ${ACT[NEXT[r.st][0]]}. Lazım olan icazə: ${PLABEL[reqPerm(r, NEXT[r.st][0])]}.`}</p>`}
+      <h3 className="mb-1 mt-5 text-sm font-semibold">Rəylər və tarixçə</h3>${r.notes.length ? html`<ul>${r.notes.map((n, j) => html`<li key=${j} className="flex gap-2.5 border-b border-slate-100 py-2.5 text-sm"><${Av} id=${n.by} s=${30} /><span className="min-w-0"><b className="font-semibold">${who(n.by).name}</b> <span className="text-[13px] text-slate-600">${fdt(n.ts)}</span><span className="block [overflow-wrap:anywhere]">${n.text}</span></span></li>`)}</ul>` : html`<p className="text-sm text-slate-600">Hələ rəy yoxdur.</p>`}
+      ${x.can('req.note') && html`<div className="mt-3 flex gap-2"><input id="r-note" aria-label="Rəy" className="inp" placeholder="Rəy yazın" value=${f.note || ''} onChange=${on('note')} onKeyDown=${ev => ev.key === 'Enter' && say()} /><${Btn} kind="dark" onClick=${say}>Əlavə et<//></div>`}<//>`;
+  }
+  return null;
+}
+
+/* ---------- Çat üçün avtomatik cavab ---------- */
+function autoReply(db0, ch, me, text, file, allowed, can, see) {
+  const db = { reqs: db0.reqs.filter(see), mats: db0.mats.filter(m => can('stock.view') && m.objs.some(o => allowed.includes(o))) }, sim = i => i !== me && who(i).demo && !who(i).hash && who(i).on;
+  const dm = ch.startsWith('dm:'), pick = { 'umumi': ['tural', 'nigar', 'elcin'], 'ag-seher-rezidens': ['nigar', 'tural'], 'yasamal-biznes': ['tural', 'nigar'], 'anbar-ve-techizat': ['resad', 'sebine'], 'tehlukesizlik': ['vusal', 'tural'] }[ch];
+  const by = dm ? ch.slice(3).split('|').find(sim) : (pick || ['tural']).find(sim), t = low(text), ref = (text.match(/#((?:SRQ|MAT)-\d+)/) || [])[1];
+  const r = ref && db.reqs.find(q => q.id === ref), m = (ref && db.mats.find(q => q.code === ref)) || db.mats.find(q => t.includes(low(q.name.split(' ')[0])));
+  let s; if (!by) return null; /* yalnız hesabı olmayan nümunə işçilər avtomatik cavab verir */
+  if (file) s = 'Faylı aldım, baxıb yazacağam.';
+  else if (r) s = `#${r.id} hazırda “${r.st}” statusundadır, istənilən tarix ${fd(r.need)}.`;
+  else if (m) s = `#${m.code} ${m.name}: anbarda ${num(m.qty)} ${m.unit} var, status “${matSt(m)}”.`;
+  else if (/salam|sabah.*xeyir|axşam.*xeyir/.test(t)) s = `Salam, ${first(who(me).name)}. Buyurun.`;
+  else if (/təşəkkür|sağ ol|çox sağ/.test(t)) s = 'Dəyməz.';
+  else if (/anbar|qalıq|material/.test(t)) { const c = db.mats.filter(q => matSt(q) === 'Kritik'); s = c.length ? `Kritik qalıq: ${c.map(q => q.name).join(', ')}.` : 'Kritik qalıq yoxdur.'; }
+  else if (/sorğu|təsdiq/.test(t)) s = `Təsdiq gözləyən ${db.reqs.filter(q => q.st === 'Gözləyir').length} sorğu var.`;
+  else if (/təhlükə|qəza|yaralan|nasaz/.test(t)) s = 'Qəbul etdim. Ərazini bağlayın, dərhal baxıram.';
+  else if (/nə vaxt|saat|tarix/.test(t)) s = 'Vaxtını dəqiqləşdirib yazacağam.';
+  else s = text.includes('?') ? 'Yoxlayıb cavab yazacağam.' : 'Qeyd etdim.';
+  return { by, text: s };
+}
+
+/* ---------- Tətbiq ---------- */
+const NAV = [['panel', 'İdarə paneli', 'LayoutDashboard'], ['isler', 'Tapşırıqlar', 'ListChecks'], ['anbar', 'Anbar', 'Warehouse'], ['sorgu', 'Sorğular', 'ClipboardList'], ['cat', 'Canlı çat', 'MessagesSquare'], ['hesabat', 'Aylıq hesabat', 'ChartColumn'], ['tenzimleme', 'Tənzimləmələr', 'Settings']];
+const hashPage = () => { const h = location.hash.slice(1); return NAV.some(n => n[0] === h) ? h : 'panel'; };
+let hot = {};
+function App({ start, me, logout, setLang }) {
+  const user = who(me), allowed = user.admin ? ALLP : ALLP.filter(p => user.projects.includes(p)), [, bump] = useState(0), [acct, setAcct] = useState(false);
+  const [db, setDb] = useState(load), [page, setPage] = useState(hashPage), [obj0, setObj] = useState(start.obj || 'all'), [modal, setModal] = useState(start.modal || null);
+  const [ui, setUi0] = useState({ kan: true, ch: 'umumi', chatOpen: false, onlyCrit: false, reqSt: 'Hamısı', month: '', draft: '', ...start.ui }), [menu, setMenu] = useState(false), [bell, setBell] = useState(false), [toast, setToast] = useState(null), [typing, setTyping] = useState(null), [mark, setMark] = useState('');
+  const live = useRef(db); live.current = db; const obj = allowed.length === 1 ? allowed[0] : obj0 !== 'all' && !allowed.includes(obj0) ? 'all' : obj0, as = user.admin && ui.asRole, perms = as ? rolePerms(as) : user.admin ? ALLPERM : user.perms, own = as ? !!ROLE[as][2] : !!user.own, can = p => perms.includes(p), myMats = db.mats.filter(m => m.objs.some(o => allowed.includes(o)));
+  hot = { obj, modal: modal && ['user', 'cred'].includes(modal.t) ? null : modal, ui };
+  const setUi = o => setUi0(u => ({ ...u, ...o }));
+  const act = fn => { const d = JSON.parse(JSON.stringify(live.current)); fn(d); live.current = d; save(d); setDb(d); };
+  const say = (t, bad) => setToast({ t, bad, k: Date.now() });
+  const lg = (d, k, o, text, go) => { d.log.unshift({ ts: Date.now(), by: me, obj: o, k, text, go }); d.log = d.log.slice(0, 80); };
+  useEffect(() => { saveWarn = () => say('Brauzer yaddaşı doludur və ya bağlıdır: dəyişikliklər saxlanmaya bilər.', true); save(live.current); scrollTo(0, 0); const h = () => setPage(hashPage()); addEventListener('hashchange', h); return () => removeEventListener('hashchange', h); }, []);
+  useEffect(() => { if (!toast) return; const i = setTimeout(() => setToast(null), 4200); return () => clearTimeout(i); }, [toast]);
+  const go = (p, o) => { if (o) setUi(o); setPage(p); setMenu(false); setBell(false); location.hash = p; scrollTo(0, 0); };
+  const unread = ch => (db.msgs[ch] || []).filter(m => m.by !== me && m.ts > (db.read[me + '|' + ch] || db.readBase)).length;
+  const deny = () => say(NOPE, true);
+  const x = {
+    db, obj, setObj, ui, setUi, modal, setModal, go, me, can, allowed, typing, mark, unread, deny, say, logout, setLang,
+    inObj: o => allowed.includes(o) && (obj === 'all' || o === obj), inLog: o => obj === 'all' ? !o || allowed.includes(o) : o === obj, inMat: m => m.objs.some(o => allowed.includes(o) && (obj === 'all' || o === obj)),
+    seeTask: t => x.inObj(t.obj) && can('task.view') && (!own || t.by === me), seeReq: r => x.inObj(r.obj) && x.seeReqAny(r), seeReqAny: r => allowed.includes(r.obj) && can('req.view') && (!own || r.by === me),
+    seeLog: l => can({ task: 'task.view', req: 'req.view' }[l.k] || 'stock.view') && (!own || l.by === me),
+    objOpts: [...(allowed.length > 1 ? [['all', 'Bütün Obyektlər']] : []), ...PROJ.filter(p => allowed.includes(p.id)).map(p => [p.id, p.name])], chans: CH.filter(c => !c.p || allowed.includes(c.p)),
+    putUser: u => { saveAuth({ ...AUTH, users: PEOPLE.some(p => p.id === u.id) ? PEOPLE.map(p => p.id === u.id ? u : p) : [...PEOPLE, u] }); bump(n => n + 1); },
+    openReq: id => setModal({ t: 'req', id, f: {} }),
+    openRef: id => { if (id.startsWith('SRQ')) return live.current.reqs.some(r => r.id === id && x.seeReqAny(r)) ? x.openReq(id) : say(id + ' tapılmadı.', true); if (!can('stock.view') || !myMats.some(m => m.code === id)) return say(id + ' tapılmadı.', true); setObj('all'); setMark(id); go('anbar', { onlyCrit: false }); },
+    markRead: ch => act(d => { d.read[me + '|' + ch] = Date.now(); }),
+    newReq: () => !can('req.add') ? deny() : setModal({ t: 'newreq', f: { title: '', obj: obj === 'all' ? allowed[0] : obj, type: R_TYPE[0], pri: 'Normal', need: plus(3), desc: '', code: myMats[0] ? myMats[0].code : '', qty: '' } }),
+    newMove: o => (can('stock.in') || can('stock.out')) && myMats.length ? setModal({ t: 'move', f: { type: can('stock.in') ? 'Mədaxil' : 'Məxaric', code: myMats[0] ? myMats[0].code : '', qty: '', obj: obj === 'all' ? allowed[0] : obj, note: '', ...o } }) : deny(),
+    nextTask: t => { if (!can('task.status')) return deny(); const c = taskSt(t), n = c === 'Planlaşdırılır' ? 'Davam edir' : c === 'Tamamlanıb' ? 'Planlaşdırılır' : 'Tamamlanıb'; act(d => { const q = d.tasks.find(z => z.id === t.id); q.st = n; lg(d, 'task', t.obj, `“${t.title}”: ${taskSt(q)}`, 'isler'); }); },
+    saveTask: f => { if (!can(f.id ? 'task.edit' : 'task.add')) return deny(); act(d => { if (f.id) d.tasks[d.tasks.findIndex(t => t.id === f.id)] = f; else { f.id = 'TSK-' + (Math.max(200, ...d.tasks.map(t => +t.id.slice(4))) + 1); d.tasks.unshift(f); lg(d, 'task', f.obj, `“${f.title}” tapşırığını əlavə etdi`, 'isler'); } }); say('Tapşırıq yadda saxlandı.'); },
+    delTask: id => { if (!can('task.del')) return deny(); act(d => { const t = d.tasks.find(q => q.id === id); lg(d, 'task', t.obj, `“${t.title}” tapşırığını sildi`, 'isler'); d.tasks = d.tasks.filter(q => q.id !== id); }); say('Tapşırıq silindi.'); },
+    addMat: f => { if (!can('stock.new')) return deny(); act(d => { const code = 'MAT-' + String(Math.max(0, ...d.mats.map(m => +m.code.slice(4))) + 1).padStart(3, '0'); d.mats.push({ ...f, code, objs: obj === 'all' ? allowed : [obj] }); lg(d, 'mat', obj === 'all' ? '' : obj, `${f.name} materialını əlavə etdi`, 'anbar'); }); say('Material əlavə olundu.'); },
+    addMove: f => {
+      if (!can(f.type === 'Məxaric' ? 'stock.out' : 'stock.in')) return deny();
+      const out = f.type === 'Məxaric', m0 = live.current.mats.find(m => m.code === f.code);
+      act(d => {
+        const m = d.mats.find(q => q.code === f.code); m.qty = +(m.qty + (out ? -f.qty : f.qty)).toFixed(3); if (out && !m.objs.includes(f.obj)) m.objs.push(f.obj);
+        d.moves.unshift({ id: uid(), type: f.type, code: f.code, qty: f.qty, obj: out ? f.obj : '', by: me, ts: Date.now(), note: (f.req ? f.req + ', ' : '') + f.note.trim(), sum: f.qty * m.price });
+        lg(d, out ? 'out' : 'in', out ? f.obj : '', `${m.name}: ${num(f.qty)} ${m.unit} ${out ? 'obyektə buraxdı' : 'qəbul etdi'}`, 'anbar');
+        if (f.req) { const r = d.reqs.find(q => q.id === f.req); r.st = 'İcrada'; r.issued = true; r.notes.push({ by: me, ts: Date.now(), text: `Anbardan ${num(f.qty)} ${m.unit} buraxıldı.` }); }
+        d.seen = d.seen.filter(s => s !== 'm:' + m.code || matSt(m) === 'Kritik');
+      });
+      setModal(null); say(`${m0.name}: yeni qalıq ${num(live.current.mats.find(m => m.code === f.code).qty)} ${m0.unit}.`);
+    },
+    addReq: f => { let id; act(d => { id = 'SRQ-' + (Math.max(100, ...d.reqs.map(r => +r.id.slice(4))) + 1); d.reqs.unshift({ ...f, id, st: 'Gözləyir', by: me, ts: Date.now(), notes: [] }); lg(d, 'req', f.obj, `#${id} “${f.title}” sorğusunu yaratdı`, id); }); setModal(null); say(id + ' yaradıldı.'); },
+    moveReq: (id, to) => {
+      const r = live.current.reqs.find(q => q.id === id); if (!r || r.st === to) return;
+      if (!NEXT[r.st].includes(to)) return say(`“${r.st}” statusundan birbaşa “${to}” statusuna keçmək olmur.`, true);
+      if (!can(reqPerm(r, to))) return deny();
+      act(d => { const q = d.reqs.find(z => z.id === id); q.st = to; if (to === 'Bağlanıb') q.closed = Date.now(); q.notes.push({ by: me, ts: Date.now(), text: `Status dəyişdi: ${to}.` }); lg(d, 'req', q.obj, `#${id} sorğusunun statusunu dəyişdi: ${to}`, id); }); say(`${id}: ${to}.`);
+    },
+    addNote: (id, text) => act(d => d.reqs.find(r => r.id === id).notes.push({ by: me, ts: Date.now(), text })),
+    send: (ch, o) => {
+      act(d => { (d.msgs[ch] = d.msgs[ch] || []).push({ id: uid(), by: me, ts: Date.now(), ...o }); d.read[me + '|' + ch] = Date.now(); });
+      const a = autoReply(live.current, ch, me, o.text, o.file, allowed, can, x.seeReqAny); if (!a) return;
+      setTimeout(() => setTyping({ ch, by: a.by }), 600); setTimeout(() => { setTyping(null); act(d => d.msgs[ch].push({ id: uid(), by: a.by, ts: Date.now(), text: a.text })); }, 2200);
+    },
+    print: () => window.claude ? setModal({ t: 'info', title: 'Çap / PDF', text: 'Bu onlayn görünüşdə brauzer çapı bloklanır. Platformanın HTML faylını brauzerdə açın: orada bu düymə çap pəncərəsini açır və “PDF kimi saxla” seçimi olur.' }) : window.print(),
+    download: async (name, data) => {
+      if (window.claude && window.claude.use) { try { const dl = await window.claude.use('downloads'); if (!dl) return say('Bu görünüşdə fayl yükləmək mümkün deyil. HTML faylını brauzerdə açın.', true); await dl.save({ filename: name, data: new Blob([data], { type: 'text/csv' }) }); say(name + ' hazırdır.'); } catch (e) { say('Fayl yüklənmədi.', true); } return; }
+      const a = document.createElement('a'), u = URL.createObjectURL(new Blob([data], { type: 'text/csv;charset=utf-8' })); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 1000); say(name + ' yükləndi.');
+    },
+    reset: () => { const d = seed(); live.current = d; save(d); setDb(d); setObj('all'); go('panel'); say('Demo məlumat bərpa olundu.'); },
+  };
+  const notes = [...db.reqs.filter(r => r.pri === 'Təcili' && r.st === 'Gözləyir' && x.seeReq(r)).map(r => ({ id: 'r:' + r.id, i: 'Siren', t: 'Təcili sorğu: ' + r.title, s: `${r.id}, ${pname(r.obj)}`, f: () => { setBell(false); x.openReq(r.id); } })), ...db.mats.filter(m => can('stock.view') && matSt(m) === 'Kritik' && x.inMat(m)).map(m => ({ id: 'm:' + m.code, i: 'TriangleAlert', t: 'Kritik qalıq: ' + m.name, s: `${num(m.qty)} ${m.unit}, limit ${num(m.min)}`, f: () => { setMark(m.code); go('anbar', { onlyCrit: true }); } }))];
+  const fresh = notes.filter(n => !db.seen.includes(n.id)), chatN = [...x.chans.map(c => c.id), ...(can('chat.dm') ? PEOPLE : []).filter(p => p.active && p.id !== me).map(p => dmId(me, p.id))].reduce((a, c) => a + unread(c), 0);
+  const badge = { cat: chatN, sorgu: db.reqs.filter(r => r.st === 'Gözləyir' && x.seeReq(r)).length, isler: db.tasks.filter(t => taskSt(t) === 'Gecikir' && x.seeTask(t)).length };
+  const nav = NAV.filter(n => !VIEWP[n[0]] || can(VIEWP[n[0]])), cur = nav.some(n => n[0] === page) ? page : nav[0][0];
+  const View = { panel: Dash, isler: Tasks, anbar: Stock, sorgu: Reqs, cat: Chat, hesabat: Report, tenzimleme: Settings }[cur];
+  return html`<div id="shell" className="min-h-dvh lg:pl-60">
+    ${menu && html`<div className="noprint fixed inset-0 z-30 bg-slate-950/60 lg:hidden" onClick=${() => setMenu(false)} />`}
+    <aside className=${'noprint fixed inset-y-0 left-0 z-40 flex w-60 flex-col bg-slate-900 text-slate-200 transition-transform lg:visible lg:translate-x-0 ' + (menu ? '' : 'invisible -translate-x-full')}>
+      <div className="flex items-center gap-3 px-5 py-5"><span className="flex h-9 w-9 items-center justify-center rounded-md bg-amber-500 text-slate-950"><${Ic} n="HardHat" s=${21} /></span><span className="font-semibold leading-tight text-white">Tikinti<br />platforması</span></div>
+      <nav className="flex-1 overflow-y-auto px-3" aria-label="Əsas menyu">${nav.map(([id, l, i]) => html`<button type="button" key=${id} aria-current=${cur === id ? 'page' : undefined} onClick=${() => go(id)} className=${'mb-1 flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-left text-[15px] ' + (cur === id ? 'bg-slate-700 font-semibold text-white' : 'hover:bg-slate-800')}><${Ic} n=${i} c=${cur === id ? 'text-amber-400' : ''} /><span className="flex-1">${l}</span>${badge[id] > 0 && html`<span className="rounded-full bg-amber-500 px-2 text-[13px] font-bold text-slate-950">${badge[id]}</span>`}</button>`)}</nav>
+      <div className="border-t border-slate-700 p-3"><p className="px-2 pb-1 text-[13px] text-slate-400">Demo məlumat. Dəyişikliklər bu brauzerdə saxlanır.</p>${user.admin && html`<button type="button" onClick=${() => { setMenu(false); setModal({ t: 'ask', title: 'Demo məlumatı bərpa et', text: 'Etdiyiniz bütün dəyişikliklər silinəcək və ilkin nümunə məlumat qayıdacaq. Hesablar qalacaq.', yes: 'Bərpa et', run: 'reset' }); }} className="flex min-h-11 w-full items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-slate-800"><${Ic} n="RotateCcw" s=${16} />Demo məlumatı bərpa et</button>`}</div>
+    </aside>
+    <header className="noprint sticky top-0 z-20 flex items-center gap-2 border-b border-slate-200 bg-white px-3 py-2 sm:px-5">
+      <${IBtn} n="Menu" label="Menyunu aç" cls="lg:hidden" onClick=${() => setMenu(true)} />
+      <div className="min-w-0 flex-1 sm:max-w-72"><${Sel} id="g-obj" aria-label="Aktiv obyekt" className="font-semibold px-2! sm:px-3!" value=${obj} onChange=${e => setObj(e.target.value)} opts=${x.objOpts} /></div>
+      <div className="ml-auto flex min-w-0 items-center gap-2">${user.admin && html`<div className="hidden w-44 md:block"><${Sel} id="g-role" aria-label="Rol kimi bax" value=${as || ''} onChange=${e => setUi({ asRole: e.target.value })} opts=${[['', 'Administrator görünüşü'], ...Object.entries(RL)]} /></div>`}
+      <div className="relative"><button type="button" aria-label=${`Bildirişlər, ${fresh.length} yeni`} aria-expanded=${bell} onClick=${() => setBell(!bell)} className="relative flex h-11 w-11 items-center justify-center rounded-md hover:bg-slate-100"><${Ic} n="Bell" s=${21} />${fresh.length > 0 && html`<span className="absolute right-0.5 top-0.5 min-w-5 rounded-full bg-red-700 px-1 text-center text-[13px] font-bold leading-5 text-white">${fresh.length}</span>`}</button>
+        ${bell && html`<div><div className="fixed inset-0" onClick=${() => setBell(false)} /><div className="absolute right-0 top-12 w-[min(360px,calc(100vw-24px))] rounded-lg border border-slate-200 bg-white shadow-xl"><div className="flex items-center justify-between border-b border-slate-200 px-4 py-1.5"><b className="text-sm">Bildirişlər</b><button type="button" className="min-h-11 text-sm font-semibold text-sky-800" onClick=${() => act(d => { d.seen = [...new Set([...d.seen, ...notes.map(n => n.id)])]; })}>Oxunmuş et</button></div>${notes.length ? html`<ul className="max-h-[60dvh] overflow-y-auto">${notes.map(n => html`<li key=${n.id}><button type="button" onClick=${() => { act(d => { if (!d.seen.includes(n.id)) d.seen.push(n.id); }); n.f(); }} className=${'flex w-full gap-3 border-b border-slate-100 px-4 py-3 text-left text-sm hover:bg-slate-50 ' + (db.seen.includes(n.id) ? 'text-slate-600' : '')}><${Ic} n=${n.i} c="text-red-700 mt-0.5" /><span><span className=${db.seen.includes(n.id) ? '' : 'font-semibold'}>${n.t}</span><span className="block text-[13px] text-slate-600">${n.s}</span></span></button></li>`)}</ul>` : html`<${Empty} t="Bildiriş yoxdur." />`}</div></div>`}</div>
+      <div className="relative"><button type="button" aria-label="Hesab menyusu" aria-expanded=${acct} onClick=${() => setAcct(!acct)} className="flex min-h-11 items-center gap-2 rounded-md px-1 hover:bg-slate-100"><${Av} id=${me} /><span className="hidden text-left text-sm font-semibold leading-tight xl:block">${user.name}<span className="block text-[13px] font-normal text-slate-600">${user.admin ? 'Administrator' : RL[user.role]}</span></span></button>
+        ${acct && html`<div><div className="fixed inset-0" onClick=${() => setAcct(false)} /><div className="absolute right-0 top-12 w-64 rounded-lg border border-slate-200 bg-white p-2 shadow-xl"><p className="px-2 py-1.5 text-sm font-semibold">${user.name}<span className="block text-[13px] font-normal text-slate-600">${user.admin ? 'Administrator' : RL[user.role]}</span></p>${user.admin && html`<div className="px-2 pb-2 md:hidden"><${Fld} l="Rol kimi bax"><${Sel} id="g-role2" value=${as || ''} onChange=${e => setUi({ asRole: e.target.value })} opts=${[['', 'Administrator görünüşü'], ...Object.entries(RL)]} /><//></div>`}<button type="button" onClick=${() => { setAcct(false); go('tenzimleme'); }} className="flex min-h-11 w-full items-center gap-2 rounded px-2 text-sm hover:bg-slate-100"><${Ic} n="Settings" />Tənzimləmələr</button><button type="button" onClick=${logout} className="flex min-h-11 w-full items-center gap-2 rounded px-2 text-sm hover:bg-slate-100"><${Ic} n="LogOut" />Çıxış</button></div></div>`}</div></div>
+    </header>
+    <main id="main" className="mx-auto max-w-[1360px] px-4 py-5 sm:px-5">${nav.length === 1 && html`<p className="card mb-4 p-4 text-sm">Hesabınıza hələ heç bir bölmə açılmayıb. Administratora müraciət edin.</p>`}<${View} key=${cur} x=${x} /></main>
+    <${Modals} x=${x} />
+    <div aria-live="polite" className="noprint pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex justify-center px-4">${toast && html`<p key=${toast.k} className=${'rounded-md px-4 py-3 text-sm font-medium text-white shadow-xl ' + (toast.bad ? 'bg-red-800' : 'bg-slate-800')}>${toast.t}</p>`}</div>
+  </div>`;
+}
+function Root({ start }) {
+  const ok = id => { const u = AUTH.users.find(q => q.id === id); return u && u.active && (u.hash || u.admin) ? id : null; };
+  const [me, setMe] = useState(() => ok(AUTH.session)), [, bump] = useState(0);
+  const setLang = l => { LANG = l; document.documentElement.lang = l; document.title = tr('Tikinti idarəetmə platforması'); try { localStorage.setItem(LKEY, l); } catch (e) {} bump(n => n + 1); };
+  const logout = () => { saveAuth({ ...AUTH, session: null }); hot = {}; location.hash = 'panel'; setMe(null); };
+  return me ? html`<${App} key=${me} start=${start} me=${me} logout=${logout} setLang=${setLang} />` : html`<${Login} setLang=${setLang} enter=${setMe} />`;
+}
+document.title = tr('Tikinti idarəetmə platforması');
+const h = window.claude && window.claude.hot;
+if (h && h.snapshot) h.snapshot(() => hot);
+const boot = d => ReactDOM.createRoot(document.getElementById('root')).render(html`<${Root} start=${d || {}} />`);
+h && h.ready ? h.ready(boot) : boot((h && h.data) || {});
+}
+</script>
+</body>
+</html>
